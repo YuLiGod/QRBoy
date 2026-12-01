@@ -1,4 +1,4 @@
-// Local +X points away from the owner: the hollow edge faces inward.
+// Render at orbit angle + PI/2: one pointed end faces the owner, the other outward.
 // Both renderers share the same pointed, broad crescent silhouette.
 export const CRESCENT = {
   tip: [-9, -21],

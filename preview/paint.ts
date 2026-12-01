@@ -159,7 +159,7 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       const { b, x, y } = blades[i];
       c.save();
       c.translate(x, y);
-      c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length);
+      c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length + Math.PI / 2);
       c.globalAlpha = b.stun > 0 ? 0.3 : 1;
       c.shadowBlur = f.tier > 0 ? 8 : 3;
       c.shadowColor = TIERS[f.tier];

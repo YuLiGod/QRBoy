@@ -226,7 +226,9 @@ export class BladeGame extends Component {
       k.fill();
       for (const v of g.positions(f)) {
         const a =
-          f.angle + (f.blades.indexOf(v.b) * Math.PI * 2) / f.blades.length;
+          f.angle +
+          (f.blades.indexOf(v.b) * Math.PI * 2) / f.blades.length +
+          Math.PI / 2;
         const x = v.x - 210,
           y = 380 - v.y;
         // Simulation uses screen coordinates (+Y down); Cocos uses +Y up.
