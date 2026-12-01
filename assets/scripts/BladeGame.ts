@@ -26,6 +26,7 @@ import { FloatingJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
 import { bladeVisual, impactPieces } from "./feedback";
+import { GameHud } from "./GameHud";
 import { GameArt } from "./GameArt";
 const { ccclass } = _decorator;
 @ccclass("BladeGame")
@@ -38,6 +39,7 @@ export class BladeGame extends Component {
   private art!: GameArt;
   private ink!: Graphics;
   private hud!: Label;
+  private gameHud!: GameHud;
   private overlay!: Node;
   private landmarkLabels: Label[] = [];
   private lastPhase = "";
@@ -50,6 +52,7 @@ export class BladeGame extends Component {
       resources.load(`audio/${name}`, AudioClip, (error, clip) => {
         if (!error && this.isValid) this.clips[name] = clip;
       });
+    view.enableRetina(true);
     view.setDesignResolutionSize(420, 760, ResolutionPolicy.SHOW_ALL);
     this.node.layer = Layers.Enum.UI_2D;
     const draw = new Node("Arena");
@@ -64,14 +67,9 @@ export class BladeGame extends Component {
       return label;
     });
     this.hud = this.label(this.node, "", 0, 333, 15);
-    const legend = this.label(
-      this.node,
-      "绿点 · 自己     红点 · 怪物     金点 · 首领",
-      0,
-      -361,
-      10,
-    );
+    const legend = this.label(this.node, "", 0, -361, 10);
     legend.color = new Color(155, 185, 170, 170);
+    this.gameHud = new GameHud(this.node);
     this.overlay = new Node("Choices");
     this.overlay.layer = Layers.Enum.UI_2D;
     this.node.addChild(this.overlay);
@@ -158,12 +156,15 @@ export class BladeGame extends Component {
     }
     this.art.sync(this.model);
     this.render();
+    this.gameHud.update(this.model, dt, this.art.portraitFrame);
   }
   private render() {
     const g = this.model,
       p = g.player,
       k = this.ink;
     k.clear();
+    k.lineJoin = Graphics.LineJoin.ROUND;
+    k.lineCap = Graphics.LineCap.ROUND;
     const camera = g.camera;
     const color = (s: string) => new Color(s);
     const disc = (x: number, y: number, r: number, c: string) => {
@@ -210,6 +211,44 @@ export class BladeGame extends Component {
     for (const d of g.drops)
       if (g.visible(d.x, d.y, 10))
         disc(d.x - camera.x, d.y - camera.y, 4, "#8edfc6");
+    for (const drop of [...g.bladeDrops, ...g.absorbingBlades])
+      if (g.visible(drop.x, drop.y, 40)) {
+        const x = drop.x - camera.x - 210,
+          y = 380 - (drop.y - camera.y) - Math.sin(g.time * 3 + drop.id) * 2;
+        const tint = color(TIERS[drop.tier]);
+        tint.a = 40;
+        k.fillColor = tint;
+        k.circle(x, y, 21);
+        k.fill();
+        k.strokeColor = color(TIERS[drop.tier]);
+        k.lineWidth = 1.5;
+        k.circle(x, y, 17);
+        k.stroke();
+        const point = (u: number, v: number): [number, number] => [
+          x + u * 0.58,
+          y - v * 0.58,
+        ];
+        k.fillColor = color(TIERS[drop.tier]);
+        k.moveTo(...point(...CRESCENT.tip));
+        k.bezierCurveTo(
+          ...point(CRESCENT.outer[0], CRESCENT.outer[1]),
+          ...point(CRESCENT.outer[2], CRESCENT.outer[3]),
+          ...point(CRESCENT.outer[4], CRESCENT.outer[5]),
+        );
+        k.bezierCurveTo(
+          ...point(CRESCENT.inner[0], CRESCENT.inner[1]),
+          ...point(CRESCENT.inner[2], CRESCENT.inner[3]),
+          ...point(CRESCENT.inner[4], CRESCENT.inner[5]),
+        );
+        k.close();
+        k.fill();
+        k.strokeColor = new Color(255, 255, 255, 160);
+        k.moveTo(x - 15, y + 12);
+        k.lineTo(x - 9, y + 12);
+        k.moveTo(x - 12, y + 9);
+        k.lineTo(x - 12, y + 15);
+        k.stroke();
+      }
     const fighter = (f: Fighter) => {
       if (f.warn > 0) {
         k.fillColor = new Color(244, 108, 100, 55);
@@ -235,16 +274,29 @@ export class BladeGame extends Component {
         disc(f.x, f.y - 20, f.radius * 0.55, "#172831");
       }
       k.fillColor = color("#172831");
-      k.rect(f.x - 230, 352 - f.y, 40, 4);
+      const barY =
+        380 -
+        f.y -
+        (f.kind === "boss"
+          ? 57
+          : f.kind === "elite"
+            ? 46
+            : f.kind === "player"
+              ? 39
+              : 35);
+      k.roundRect(f.x - 232, barY - 1, 44, 6, 3);
       k.fill();
       k.fillColor = color(f.kind === "player" ? "#94e8bf" : "#e89085");
-      k.rect(f.x - 230, 352 - f.y, 40 * Math.max(0, f.hp / f.maxHp), 4);
+      k.roundRect(
+        f.x - 230,
+        barY,
+        Math.max(1, 40 * Math.max(0, f.hp / f.maxHp)),
+        4,
+        2,
+      );
       k.fill();
       for (const v of g.positions(f)) {
-        const a =
-          f.angle +
-          (f.blades.indexOf(v.b) * Math.PI * 2) / f.blades.length +
-          Math.PI / 2;
+        const a = v.angle + Math.PI / 2;
         const visual = bladeVisual(v.b);
         const x = v.x - 210 + visual.shake,
           y = 380 - v.y;
@@ -260,10 +312,29 @@ export class BladeGame extends Component {
             ...point(q[4], q[5]),
           );
         const alpha = Math.round(visual.alpha * 255);
-        const tint = color(visual.flash ? "#ffffff" : TIERS[f.tier]);
+        const trace = () => {
+          k.moveTo(...point(...CRESCENT.tip));
+          curve(CRESCENT.outer);
+          curve(CRESCENT.inner);
+          k.close();
+        };
+        for (const [width, opacity] of [
+          [9, 0.12],
+          [5, 0.28],
+        ]) {
+          const glow = color(v.b.tier === 0 ? "#ffffff" : TIERS[v.b.tier]);
+          glow.a = Math.round(alpha * opacity);
+          k.strokeColor = glow;
+          k.lineWidth = width;
+          trace();
+          k.stroke();
+        }
+        const tint = color(visual.flash ? "#ffffff" : TIERS[v.b.tier]);
         tint.a = alpha;
         k.fillColor = tint;
-        k.strokeColor = new Color(36, 53, 60, alpha);
+        const rim = color(v.b.tier === 0 ? "#ffffff" : TIERS[v.b.tier]);
+        rim.a = alpha;
+        k.strokeColor = rim;
         k.lineWidth = 1.4;
         k.moveTo(...point(...CRESCENT.tip));
         curve(CRESCENT.outer);
@@ -370,14 +441,10 @@ export class BladeGame extends Component {
         enemy.kind === "boss" ? 3 : 1.8,
         enemy.kind === "boss" ? "#ffda78" : "#e6897e",
       );
+    for (const drop of [...g.bladeDrops, ...g.absorbingBlades])
+      mark(drop.x, drop.y, 1.8, TIERS[drop.tier]);
     mark(p.x, p.y, 3, "#b1f5d0");
-    this.hud.string = `千刃小侠 · 无尽生存   ${g.elapsed}  Ⅱ\n生命 ${Math.ceil(p.hp)}/${p.maxHp}   境界 ${g.level}   飞刀 ${p.blades.length}/${g.capacity}   坚韧 ${g.toughness}`;
-    k.fillColor = color("#35564d");
-    k.rect(-190, 293, 380, 4);
-    k.fill();
-    k.fillColor = color("#d7b980");
-    k.rect(-190, 293, 380 * Math.min(1, g.xp / g.xpNeed), 4);
-    k.fill();
+    this.hud.string = "";
     if (g.phase !== this.lastPhase) {
       this.lastPhase = g.phase;
       this.overlay.removeAllChildren();
@@ -453,6 +520,7 @@ export class BladeGame extends Component {
     }
   }
   onDestroy() {
+    this.gameHud?.destroy();
     this.art?.destroy();
     input.off(Input.EventType.TOUCH_START, this.down, this);
     input.off(Input.EventType.TOUCH_MOVE, this.move, this);

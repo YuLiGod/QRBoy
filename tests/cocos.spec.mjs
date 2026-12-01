@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 test.use({
   hasTouch: true,
+  isMobile: true,
+  deviceScaleFactor: 2,
   viewport: { width: 420, height: 760 },
   launchOptions: { args: ["--use-angle=swiftshader"] },
 });
@@ -17,7 +19,10 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
       ?.getComponent("BladeGame"),
   );
   await page.waitForFunction(() => {
-    const c = window.cc.director.getScene().getChildByName("Canvas").getComponent("BladeGame");
+    const c = window.cc.director
+      .getScene()
+      .getChildByName("Canvas")
+      .getComponent("BladeGame");
     return c.art.ready && c.art.groundReady;
   });
   const state = () =>
@@ -26,8 +31,32 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
         .getScene()
         .getChildByName("Canvas")
         .getComponent("BladeGame");
-      return { x: c.model.player.x, phase: c.model.phase };
+      return {
+        x: c.model.player.x,
+        phase: c.model.phase,
+        frame: c.art.motion.get(c.model.player).frame,
+      };
     });
+  expect(
+    await page
+      .locator("canvas")
+      .evaluate((c) => c.getBoundingClientRect().width),
+  ).toBeLessThanOrEqual(420);
+  expect(
+    await page.locator("canvas").evaluate((c) => c.width),
+  ).toBeGreaterThanOrEqual(840);
+  await page.evaluate(() => {
+    const g = window.cc.director
+      .getScene()
+      .getChildByName("Canvas")
+      .getComponent("BladeGame").model;
+    g.enemies = [];
+    g.spawnClock = 100;
+    g.bladeDrops = [];
+    g.bladeDropClock = 100;
+    g.xp = 0;
+    if (g.phase === "upgrade") g.choose(g.choices[0].id);
+  });
   const before = await state();
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", {
@@ -39,6 +68,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
     touchPoints: [{ x: 275, y: 420 }],
   });
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
+  await expect.poll(async () => (await state()).frame).toBeGreaterThan(0);
   const moved = (await state()).x;
   await page.waitForTimeout(200);
   expect((await state()).x).toBeGreaterThan(moved);
@@ -63,6 +93,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const stopped = (await state()).x;
   await page.waitForTimeout(200);
   expect((await state()).x).toBe(stopped);
+  expect((await state()).frame).toBe(0);
   await page.evaluate(() => {
     const c = window.cc.director
       .getScene()

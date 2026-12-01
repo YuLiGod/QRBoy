@@ -10,7 +10,8 @@
     "build:preview": "tsc -p tsconfig.preview.json",
     "test": "npm run build:preview && node --test tests/*.test.mjs",
     "preview": "node tools/serve.mjs",
-    "test:browser": "npm run build:preview && playwright test"
+    "test:browser": "npm run build:preview && playwright test",
+    "verify:wechat": "node tools/verify-wechat.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.51.1",

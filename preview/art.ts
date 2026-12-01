@@ -1,10 +1,10 @@
 import { DECOR } from "../assets/scripts/world.js";
 import { Game, Fighter } from "../assets/scripts/core.js";
-import { TILE, actorArt, ArtMotion } from "../assets/scripts/art.js";
+import { TILE, actorArt, ArtMotion, atlasRect } from "../assets/scripts/art.js";
 const atlas = new Image(),
   terrain = new Image();
-atlas.src = "/assets/resources/art/actors-v1.png";
-terrain.src = "/assets/resources/art/terrain-v1.jpg";
+atlas.src = "/assets/resources/art/actors-run-v2.png";
+terrain.src = "/assets/resources/art/terrain-v2.jpg";
 const motion = new ArtMotion();
 const loaded = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
 function sprite(
@@ -15,23 +15,14 @@ function sprite(
   h: number,
   face = 1,
 ) {
-  const sw = atlas.naturalWidth / 3,
-    sh = atlas.naturalHeight / 2,
+  const r = atlasRect(cell),
+    sw = r.width,
+    sh = r.height,
     w = (h * sw) / sh;
   c.save();
   c.translate(x, y);
   c.scale(face, 1);
-  c.drawImage(
-    atlas,
-    (cell % 3) * sw,
-    Math.floor(cell / 3) * sh,
-    sw,
-    sh,
-    -w / 2,
-    -h / 2,
-    w,
-    h,
-  );
+  c.drawImage(atlas, r.x, r.y, sw, sh, -w / 2, -h / 2, w, h);
   c.restore();
 }
 export function paintTerrain(c: CanvasRenderingContext2D, g: Game) {
@@ -72,10 +63,24 @@ export function paintActor(c: CanvasRenderingContext2D, g: Game, f: Fighter) {
   c.ellipse(f.x, f.y + 16, f.radius + 3, f.radius * 0.36, 0, 0, Math.PI * 2);
   c.fill();
   c.globalAlpha = f.invincible > 0 ? 0.63 : 1;
-  sprite(c, art.cell, f.x, f.y - 9 + pose.bob, art.height, pose.face);
+  sprite(c, art.cell * 7 + pose.frame, f.x, f.y - 9, art.height, pose.face);
   c.restore();
   return true;
 }
 export function hasArt() {
   return loaded(atlas);
+}
+
+export function paintPortrait(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+) {
+  if (!loaded(atlas)) return;
+  c.save();
+  c.beginPath();
+  c.arc(x, y, 21, 0, Math.PI * 2);
+  c.clip();
+  c.drawImage(atlas, 25, 5, 170, 135, x - 25, y - 24, 50, 45);
+  c.restore();
 }

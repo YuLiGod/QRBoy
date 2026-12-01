@@ -11,7 +11,7 @@
     "skeletal-animation": "off",
     "2d": "on",
     "rich-text": "off",
-    "mask": "off",
+    "mask": "on",
     "graphics": "on",
     "ui-skew": "off",
     "ui": "on",

@@ -14,6 +14,12 @@ let soundReadyAt = 0,
   soundIndex = 0;
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!,
   ctx = canvas.getContext("2d")!;
+const resolution = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = 420 * resolution;
+canvas.height = 760 * resolution;
+ctx.setTransform(resolution, 0, 0, resolution, 0, 0);
+ctx.imageSmoothingEnabled = true;
+ctx.imageSmoothingQuality = "high";
 export let game = new Game();
 let last = performance.now(),
   shown = "",

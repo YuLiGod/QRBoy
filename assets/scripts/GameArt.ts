@@ -13,7 +13,7 @@ import {
   resources,
 } from "cc";
 import { Game } from "./core";
-import { TILE, actorArt, ArtMotion } from "./art";
+import { TILE, actorArt, ArtMotion, atlasRect } from "./art";
 export class GameArt {
   ready = false;
   groundReady = false;
@@ -35,7 +35,7 @@ export class GameArt {
     this.props = this.group(this.root, "BambooAndStones");
     this.shadows = this.group(this.root, "Shadows").addComponent(Graphics);
     this.actors = this.group(this.root, "Characters");
-    resources.load("art/terrain-v1/texture", Texture2D, (error, texture) => {
+    resources.load("art/terrain-v2/texture", Texture2D, (error, texture) => {
       if (error || !this.root.isValid) return;
       this.ground = new SpriteFrame();
       this.ground.texture = texture;
@@ -43,18 +43,14 @@ export class GameArt {
         this.tiles.push(this.make(this.terrain, this.ground));
       this.groundReady = true;
     });
-    resources.load("art/actors-v1/texture", Texture2D, (error, texture) => {
+    resources.load("art/actors-run-v2/texture", Texture2D, (error, texture) => {
       if (error || !this.root.isValid) return;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 35; i++) {
         const frame = new SpriteFrame();
         frame.texture = texture;
-        frame.rect = new Rect(
-          ((i % 3) * texture.width) / 3,
-          (Math.floor(i / 3) * texture.height) / 2,
-          texture.width / 3,
-          texture.height / 2,
-        );
-        frame.originalSize = new Size(texture.width / 3, texture.height / 2);
+        const rect = atlasRect(i);
+        frame.rect = new Rect(rect.x, rect.y, rect.width, rect.height);
+        frame.originalSize = new Size(rect.width, rect.height);
         this.frames.push(frame);
       }
       this.decor = DECOR.map((d) => this.make(this.props, this.frames[d.cell]));
@@ -78,6 +74,9 @@ export class GameArt {
   private position(s: Sprite, x: number, y: number, h: number, w = h) {
     s.node.setPosition(x - 210, 380 - y);
     s.node.getComponent(UITransform)!.setContentSize(w, h);
+  }
+  get portraitFrame() {
+    return this.frames[0];
   }
   sync(g: Game) {
     const camera = g.camera;
@@ -120,7 +119,7 @@ export class GameArt {
           d.x - camera.x,
           d.y - camera.y,
           d.height,
-          d.height * ratio,
+          (d.height * s.spriteFrame!.rect.width) / s.spriteFrame!.rect.height,
         );
     });
     this.motion.update(g);
@@ -133,16 +132,22 @@ export class GameArt {
       const art = actorArt(f);
       let s = this.fighters.get(f.id);
       if (!s) {
-        s = this.make(this.actors, this.frames[art.cell]);
+        s = this.make(this.actors, this.frames[art.cell * 7]);
         this.fighters.set(f.id, s);
       }
-      s.spriteFrame = this.frames[art.cell];
+      const pose = this.motion.get(f);
+      s.spriteFrame = this.frames[art.cell * 7 + pose.frame];
       s.node.active = g.visible(f.x, f.y, 100);
       if (!s.node.active) continue;
-      const pose = this.motion.get(f);
       const x = f.x - camera.x,
         y = f.y - camera.y;
-      this.position(s, x, y - 9 + pose.bob, art.height, art.height * ratio);
+      this.position(
+        s,
+        x,
+        y - 9,
+        art.height,
+        (art.height * s.spriteFrame.rect.width) / s.spriteFrame.rect.height,
+      );
       s.node.setScale(pose.face, 1, 1);
       s.node.setSiblingIndex(this.actors.children.length - 1);
       s.color = new Color(255, 255, 255, f.invincible > 0 ? 160 : 255);

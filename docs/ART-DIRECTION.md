@@ -25,11 +25,24 @@
 
 ## 已接入素材 · 2026-12-01
 
-- assets/resources/art/actors-v1.png：透明 3×2 图集，依次为主角、山贼、刺客、首领、竹石、石块。
-- assets/resources/art/terrain-v1.jpg：地面纹理，镜像平铺消除接缝；原始 PNG 保存于 docs/art/terrain-source-v1.png。
+- docs/art/actors-source-v1.png（历史静态版）：透明 3×2 图集，依次为主角、山贼、刺客、首领、竹石、石块。
+- docs/art/terrain-runtime-v1.jpg（历史配色）：地面纹理，镜像平铺消除接缝；原始 PNG 保存于 docs/art/terrain-source-v1.png。
 - 角色使用左右转向、轻微移动起伏与呼吸反馈，没有更改身体碰撞尺寸。守卫复用山贼，精英复用较小首领，后续可扩展独立造型。
 - Cocos 使用屏幕附近瓦片和精灵复用，按角色纵坐标排列；地图装饰置于人物下层。
 - 两端加入纸面金边强化卡，月牙刀增加玉饰；保留品质色、朝向、火花和碎片反馈。
 - 由内置 image_gen 生成，参考已确认方向稿。完整生成提示词见 docs/art/production-v1-prompts.txt。
 
 后续美术重点：角色多方向逐帧移动、独立守卫/精英造型、更多地景变化。当前没有把起伏效果当作已完成的逐帧动画。
+
+## 跑步与界面第二版 · 2026-12-01（替代整图起伏）
+
+- 使用 assets/resources/art/actors-run-v2.png（约 516 KB），由独立原图 docs/art/run-source-v2.png 压缩编码，保留透明通道。旧静态图集归档为 docs/art/actors-source-v1.png。
+- 图集为四类角色的待机 + 6 帧跑步，以及竹石装饰；源图行间距不完全均匀，使用明确裁切矩形避免切脚。角色左右转向，尚无背面/全八方向动画。
+- 按实际位移推进步伐，暂停冻结，停下或碰撞受阻返回待机；取消整图上下起伏。袖摆、手臂与双腿随帧变化。
+- 浏览器画布按设备像素比渲染（上限 2），Cocos 开启高密度显示，使用线性采样和 mip 过滤（WebGL1 非二次幂由引擎降级线性采样）。使用 pngquant 编码优化后的标准 PNG，保留透明边缘，避免微信预览过滤 WebP。
+- 新增圆形头像、红色生命条、金色边框、伤害余量过渡与计时布局；品质色刀光采用圆角勾边，避免尖端拉长。
+- 素材由内置 image_gen 生成；完整提示词为 docs/art/run-v2-prompt.txt。
+
+## 第三版视觉调整
+
+角色显示尺寸增大约 20%；草地更换为饱和度更高的 assets/resources/art/terrain-v2.jpg，原图与提示词分别在 docs/art/terrain-source-v2.png、docs/art/terrain-v2-prompt.txt。保持原场景元素和位置，继续镜像平铺。大刀阵的视觉和碰撞共用角度及半径，补刀或损刀后平滑重新排布，每片月牙的一端靠内、一端朝外。

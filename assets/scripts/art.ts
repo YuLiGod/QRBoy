@@ -12,19 +12,33 @@ export function actorArt(f: Fighter) {
             : 1,
     height:
       f.kind === "boss"
-        ? 116
+        ? 139
         : f.kind === "elite"
-          ? 92
+          ? 110
           : f.kind === "player"
-            ? 83
-            : 75,
+            ? 100
+            : 90,
+  };
+}
+// The generated rows have slightly different gutters; rectangles avoid cutting feet.
+export const ATLAS_WIDTH = 1484,
+  ATLAS_HEIGHT = 1060;
+const ROWS = [0, 226, 434, 640, 844, 1060];
+export function atlasRect(cell: number) {
+  const row = Math.floor(cell / 7),
+    top = ROWS[row];
+  return {
+    x: (cell % 7) * 212,
+    y: top,
+    width: 212,
+    height: ROWS[row + 1] - top,
   };
 }
 export class ArtMotion {
   private model?: Game;
   private poses = new Map<
     number,
-    { x: number; y: number; face: number; bob: number }
+    { x: number; y: number; face: number; frame: number; travel: number }
   >();
   update(g: Game) {
     if (this.model !== g) {
@@ -35,24 +49,26 @@ export class ArtMotion {
     for (const f of [g.player, ...g.enemies]) {
       alive.add(f.id);
       const prev = this.poses.get(f.id);
+      if (g.phase !== "playing" && prev) continue;
       const dx = prev ? f.x - prev.x : 0,
-        dy = prev ? f.y - prev.y : 0;
+        dy = prev ? f.y - prev.y : 0,
+        distance = Math.hypot(dx, dy);
+      const moving = distance > 0.015 && distance < 30;
+      const travel = moving ? (prev?.travel ?? 0) + distance : 0;
       this.poses.set(f.id, {
         x: f.x,
         y: f.y,
         face: Math.abs(dx) > 0.02 ? (dx < 0 ? -1 : 1) : (prev?.face ?? 1),
-        bob:
-          g.phase !== "playing"
-            ? (prev?.bob ?? 0)
-            : Math.hypot(dx, dy) > 0.01
-              ? Math.sin(g.time * 17 + f.id) * 1.8
-              : Math.sin(g.time * 3 + f.id) * 0.45,
+        frame: moving
+          ? 1 + (Math.floor(travel / (f.kind === "player" ? 10 : 7)) % 6)
+          : 0,
+        travel,
       });
     }
     for (const id of this.poses.keys())
       if (!alive.has(id)) this.poses.delete(id);
   }
   get(f: Fighter) {
-    return this.poses.get(f.id) ?? { face: 1, bob: 0 };
+    return this.poses.get(f.id) ?? { face: 1, frame: 0 };
   }
 }

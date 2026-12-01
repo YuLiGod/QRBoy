@@ -1,3 +1,4 @@
+import { paintHud } from "./hud.js";
 import { Game, Fighter, TIERS, RULES } from "../assets/scripts/core.js";
 import { LANDMARKS, MINIMAP } from "../assets/scripts/world.js";
 import { CRESCENT } from "../assets/scripts/blade-shape.js";
@@ -64,6 +65,31 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
     c.fillRect(-4, -4, 8, 8);
     c.restore();
   }
+  for (const drop of [...g.bladeDrops, ...g.absorbingBlades])
+    if (g.visible(drop.x, drop.y, 40)) {
+      c.save();
+      c.translate(drop.x, drop.y + Math.sin(g.time * 3 + drop.id) * 2);
+      c.shadowColor = TIERS[drop.tier];
+      c.shadowBlur = 14;
+      c.fillStyle = TIERS[drop.tier] + "30";
+      c.beginPath();
+      c.arc(0, 0, 20, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = TIERS[drop.tier];
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(0, 0, 17, 0, Math.PI * 2);
+      c.stroke();
+      c.scale(0.58, 0.58);
+      c.fillStyle = TIERS[drop.tier];
+      c.beginPath();
+      c.moveTo(...CRESCENT.tip);
+      c.bezierCurveTo(...CRESCENT.outer);
+      c.bezierCurveTo(...CRESCENT.inner);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
   function person(f: Fighter) {
     const hero = f.kind === "player",
       boss = f.kind === "boss",
@@ -146,22 +172,33 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       c.stroke();
     }
     c.fillStyle = "#09181dcc";
-    c.fillRect(f.x - 20, f.y + 26, 40, 4);
+    const barY = f.y + (boss ? 57 : f.kind === "elite" ? 46 : hero ? 39 : 35);
+    c.beginPath();
+    c.roundRect(f.x - 22, barY - 1, 44, 6, 3);
+    c.fill();
     c.fillStyle = hero ? "#83e2bd" : "#ef9283";
-    c.fillRect(f.x - 20, f.y + 26, 40 * Math.max(0, f.hp / f.maxHp), 4);
+    c.beginPath();
+    c.roundRect(
+      f.x - 20,
+      barY,
+      Math.max(1, 40 * Math.max(0, f.hp / f.maxHp)),
+      4,
+      2,
+    );
+    c.fill();
     const blades = g.positions(f);
     for (let i = 0; i < blades.length; i++) {
-      const { b, x, y } = blades[i];
+      const { b, x, y, angle } = blades[i];
       c.save();
       const visual = bladeVisual(b);
       c.translate(x + visual.shake, y);
-      c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length + Math.PI / 2);
+      c.rotate(angle + Math.PI / 2);
       c.globalAlpha = visual.alpha;
-      c.shadowBlur = f.tier > 0 ? 8 : 3;
-      c.shadowColor = TIERS[f.tier];
-      c.fillStyle = visual.flash ? "#ffffff" : TIERS[f.tier];
-      c.strokeStyle = "#24353c";
-      c.lineWidth = 1.4;
+      c.shadowBlur = 12;
+      c.shadowColor = TIERS[b.tier];
+      c.fillStyle = visual.flash ? "#ffffff" : TIERS[b.tier];
+      c.strokeStyle = b.tier === 0 ? "#ffffff" : TIERS[b.tier];
+      c.lineWidth = 1.8;
       c.beginPath();
       c.moveTo(...CRESCENT.tip);
       c.bezierCurveTo(...CRESCENT.outer);
@@ -234,26 +271,7 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   }
   c.globalAlpha = 1;
   c.restore();
-  c.fillStyle = "#071c22e8";
-  c.fillRect(0, 0, 420, 83);
-  c.fillStyle = "#f2dbaf";
-  c.font = "bold 19px serif";
-  c.textAlign = "left";
-  c.fillText("千刃小侠", 22, 32);
-  c.fillStyle = "#92b6b3";
-  c.font = "11px sans-serif";
-  c.fillText("竹影谷 · 无尽生存", 22, 52);
-  c.textAlign = "right";
-  c.fillStyle = "#f1dfbd";
-  c.font = "bold 16px monospace";
-  c.fillText(g.elapsed, 350, 32);
-  c.fillStyle = "#86aaa7";
-  c.font = "10px sans-serif";
-  c.fillText(g.bossSpawned ? "首领来袭" : "生存时间", 350, 50);
-  c.fillStyle = "#314b48";
-  c.fillRect(22, 66, 376, 3);
-  c.fillStyle = "#d4b777";
-  c.fillRect(22, 66, 376 * Math.min(1, g.xp / g.xpNeed), 3);
+  paintHud(c, g);
   const map = MINIMAP;
   c.fillStyle = "#06191de8";
   c.fillRect(map.x - 5, map.y - 5, map.width + 10, map.height + 10);
@@ -282,6 +300,8 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       enemy.kind === "boss" ? 3 : 1.8,
       enemy.kind === "boss" ? "#ffda78" : "#e6897e",
     );
+  for (const drop of [...g.bladeDrops, ...g.absorbingBlades])
+    mark(drop.x, drop.y, 1.8, TIERS[drop.tier]);
   mark(p.x, p.y, 3, "#b1f5d0");
   const boss = g.enemies.find((e) => e.kind === "boss");
   if (boss) {

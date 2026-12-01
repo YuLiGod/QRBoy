@@ -29,7 +29,7 @@ test("last blade survives but cannot block during stun; player can die", () => {
   const g = makeGame(2);
   g.player.blades = g.player.blades.slice(0, 1);
   g.player.blades[0].hp = 1;
-  const e = g.spawn("grunt");
+  const e = g.spawn("elite");
   g.clash(g.player, g.player.blades[0], e, e.blades[0]);
   assert.equal(g.player.blades.length, 1);
   assert.equal(g.player.blades[0].hp, 1);
@@ -38,14 +38,13 @@ test("last blade survives but cannot block during stun; player can die", () => {
   g.tick(0.01);
   assert.equal(g.phase, "lost");
 });
-test("collecting shards restores blades and inherits upgraded toughness", () => {
+test("ordinary experience does not restore or award blades", () => {
   const g = makeGame(3);
   g.player.blades.length = 1;
-  g.toughness = 4;
-  g.drops = [{ x: g.player.x, y: g.player.y, xp: 0, shards: 6 }];
+  g.drops = [{ x: g.player.x, y: g.player.y, xp: 3, shards: 0 }];
   g.tick(0.01);
-  assert.equal(g.player.blades.length, 3);
-  assert.equal(g.player.blades[2].hp, 4);
+  assert.equal(g.player.blades.length, 1);
+  assert.equal(g.xp, 3);
 });
 test("pause and upgrade freeze battle; legal choice resumes", () => {
   const g = makeGame(4);
@@ -107,10 +106,12 @@ test("long deterministic battle remains bounded and free from NaN", () => {
     g.input = { x: Math.cos(i / 100), y: Math.sin(i / 100) };
     g.tick(0.02);
     assert.ok(Number.isFinite(g.player.x));
-    assert.ok(g.player.blades.length >= 1 && g.player.blades.length <= 12);
+    assert.ok(
+      g.player.blades.length >= 1 && g.player.blades.length <= RULES.maxBlades,
+    );
     assert.ok(g.enemies.length <= 22);
   }
-  assert.equal(g.bossSpawned, true);
+  assert.ok(g.bossSpawned || g.bossesDefeated > 0);
 });
 
 test("relative drag stops without drift, reverses immediately, and respects boundaries", () => {
@@ -320,7 +321,7 @@ test("all ordinary enemy types get stronger during endless survival", () => {
 
 test("blade impact feedback is located at contact, gated by cooldown and expires", () => {
   const g = makeGame(101),
-    e = g.spawn("grunt", 350, 420);
+    e = g.spawn("elite", 350, 420);
   const a = g.player.blades[0],
     b = e.blades[0];
   a.hp = a.maxHp = b.hp = b.maxHp = 3;
@@ -342,13 +343,14 @@ test("blade impact feedback is located at contact, gated by cooldown and expires
 });
 test("broken blades scatter tier-colored fragments; last blade never shatters", () => {
   const g = makeGame(102),
-    e = g.spawn("grunt", 350, 420);
+    e = g.spawn("elite", 350, 420);
   g.player.blades = [g.player.blades[0]];
   const a = g.player.blades[0],
     b = e.blades[0];
   a.hp = 1;
   b.hp = 1;
   e.tier = 3;
+  b.tier = 3;
   const bp = g.positions(e)[0];
   g.clash(g.player, a, e, b);
   const fragments = g.impacts.filter((x) => x.broken);
@@ -358,4 +360,154 @@ test("broken blades scatter tier-colored fragments; last blade never shatters", 
   assert.deepEqual(g.sounds, ["break"]);
   assert.equal(g.player.blades[0], a);
   assert.ok(a.stun > 0.6);
+});
+
+test("blade loot quality is time-gated even with maximum luck", () => {
+  const g = makeGame(801);
+  g.luck = 0.75;
+  for (const [time, cap] of [
+    [0, 0],
+    [59.9, 0],
+    [60, 1],
+    [149.9, 1],
+    [150, 2],
+    [300, 3],
+    [479.9, 3],
+    [480, 4],
+  ]) {
+    g.time = time;
+    const seen = new Set();
+    for (let i = 0; i < 2000; i++) {
+      const tier = g.rollDropTier();
+      assert.ok(tier <= cap);
+      seen.add(tier);
+    }
+    assert.ok(seen.has(cap));
+  }
+});
+test("individual blade loot adds one, retains quality, and replaces only a weaker blade at cap", () => {
+  const g = makeGame(802),
+    p = g.player;
+  const drop = { id: 1000, x: p.x, y: p.y, tier: 4, life: 90 };
+  g.bladeDrops = [drop];
+  g.tick(0.02);
+  assert.equal(p.blades.length, 4);
+  assert.equal(g.capacity, 8);
+  assert.equal(g.bladeDrops.length, 0);
+  const gold = p.blades.at(-1);
+  assert.equal(gold.tier, 4);
+  assert.equal(gold.maxHp, g.toughness + 4);
+  assert.ok(g.bladeDamage(gold) > g.bladeDamage(p.blades[0]));
+  g.choices = [{ id: "tier" }];
+  g.phase = "upgrade";
+  g.choose("tier");
+  assert.equal(gold.tier, 4);
+  while (p.blades.length < g.capacity) g.collectBlade({ ...drop, tier: 0 });
+  g.collectBlade({ ...drop, tier: 3 });
+  assert.equal(p.blades.length, g.capacity);
+  assert.ok(p.blades.some((b) => b.tier === 3));
+  const xp = g.xp;
+  g.collectBlade({ ...drop, tier: 0 });
+  assert.equal(p.blades.length, g.capacity);
+  assert.equal(g.xp, xp + 2);
+});
+test("nearby blade drops remain bounded, expire, and freeze with pause", () => {
+  const g = makeGame(803);
+  for (let i = 0; i < 100; i++) {
+    const d = g.spawnBladeDrop();
+    assert.ok(Math.hypot(d.x - g.player.x, d.y - g.player.y) <= 301);
+  }
+  assert.equal(g.bladeDrops.length, 10);
+  g.bladeDrops.forEach((d) => (d.life = 0.01));
+  g.bladeDropClock = 100;
+  g.pause();
+  g.tick(0.02);
+  assert.equal(g.bladeDrops.length, 10);
+  g.pause();
+  g.tick(0.02);
+  assert.equal(g.bladeDrops.length, 0);
+});
+test("unarmed enemies close the gap and deal contact damage without blades", () => {
+  const g = makeGame(804),
+    p = g.player;
+  p.blades = [];
+  const e = g.spawn("brawler", p.x + 50, p.y);
+  assert.equal(e.blades.length, 0);
+  for (let i = 0; i < 60; i++) g.tick(0.02);
+  assert.ok(p.hp < p.maxHp);
+  assert.ok(Math.hypot(e.x - p.x, e.y - p.y) >= e.radius + p.radius);
+});
+
+test("all ordinary monsters are unarmed; elites and bosses reward experience and homing blades", () => {
+  const g = makeGame(901);
+  for (const kind of ["grunt", "guard", "runner", "brawler"]) {
+    const e = g.spawn(kind);
+    assert.equal(e.blades.length, 0);
+    assert.equal(e.bladeReward.length, 0);
+  }
+  g.enemies = [];
+  g.time = 160;
+  g.nextBossAt = 999;
+  g.eliteClock = 999;
+  g.player.hp = 1e6;
+  g.player.maxHp = 1e6;
+  const e = g.spawn("elite", g.player.x + 100, g.player.y);
+  const count = e.bladeReward.length;
+  assert.equal(count, 5);
+  e.blades = [];
+  e.hp = 0;
+  g.tick(0.02);
+  assert.equal(g.absorbingBlades.length, count);
+  assert.ok(g.drops.some((d) => d.xp === 12));
+  assert.equal(g.phase, "playing");
+  const before = g.player.blades.length;
+  for (let i = 0; i < 100; i++) {
+    if (g.phase === "upgrade") g.choose(g.choices[0].id);
+    g.tick(0.02);
+  }
+  assert.equal(g.absorbingBlades.length, 0);
+  assert.ok(g.player.blades.length > before);
+  const boss = g.spawn("boss", g.player.x + 120, g.player.y);
+  boss.hp = 0;
+  g.tick(0.02);
+  assert.equal(g.absorbingBlades.length, 8);
+  assert.ok(g.drops.some((d) => d.xp === 30));
+});
+test("level growth expands capacity, large formations remain bounded and evenly spaced", () => {
+  const g = makeGame(902);
+  assert.equal(g.capacity, 8);
+  g.xp = g.xpNeed;
+  g.tick(0.02);
+  assert.equal(g.capacity, 10);
+  g.choose(g.choices[0].id);
+  g.capacity = 40;
+  g.player.blades = [];
+  g.fill();
+  g.enemies = [];
+  g.spawnClock = 100;
+  g.bladeDropClock = 100;
+  for (let i = 0; i < 50; i++) g.tick(0.02);
+  const positions = g.positions(g.player);
+  assert.equal(positions.length, 40);
+  const radii = [...new Set(positions.map((p) => Math.round(p.radius)))];
+  assert.equal(radii.length, 2);
+  assert.ok(g.player.orbit > 100 && g.player.orbit <= 125);
+  for (const radius of radii) {
+    const ring = positions.filter((p) => Math.round(p.radius) === radius);
+    const angles = ring
+      .map((p) => ((p.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2))
+      .sort((a, b) => a - b);
+    for (let i = 0; i < angles.length; i++) {
+      const gap =
+        (angles[(i + 1) % angles.length] - angles[i] + Math.PI * 2) %
+        (Math.PI * 2);
+      assert.ok(Math.abs(gap - (Math.PI * 2) / angles.length) < 0.001);
+    }
+  }
+  for (let i = 0; i < 60; i++) {
+    g.xp = g.xpNeed;
+    g.tick(0.02);
+    if (g.phase === "upgrade") g.choose(g.choices[0].id);
+  }
+  assert.equal(g.capacity, 40);
 });
