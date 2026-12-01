@@ -171,21 +171,6 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       c.fill();
       c.stroke();
     }
-    c.fillStyle = "#09181dcc";
-    const barY = f.y + (boss ? 57 : f.kind === "elite" ? 46 : hero ? 39 : 35);
-    c.beginPath();
-    c.roundRect(f.x - 22, barY - 1, 44, 6, 3);
-    c.fill();
-    c.fillStyle = hero ? "#83e2bd" : "#ef9283";
-    c.beginPath();
-    c.roundRect(
-      f.x - 20,
-      barY,
-      Math.max(1, 40 * Math.max(0, f.hp / f.maxHp)),
-      4,
-      2,
-    );
-    c.fill();
     const blades = g.positions(f);
     for (let i = 0; i < blades.length; i++) {
       const { b, x, y, angle } = blades[i];
@@ -303,35 +288,6 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   for (const drop of [...g.bladeDrops, ...g.absorbingBlades])
     mark(drop.x, drop.y, 1.8, TIERS[drop.tier]);
   mark(p.x, p.y, 3, "#b1f5d0");
-  const boss = g.enemies.find((e) => e.kind === "boss");
-  if (boss) {
-    c.fillStyle = "#061b22dc";
-    c.fillRect(90, 91, 220, 25);
-    c.fillStyle = "#f09482";
-    c.fillRect(95, 111, (210 * boss.hp) / boss.maxHp, 3);
-    c.fillStyle = "#f3d0b8";
-    c.font = "11px sans-serif";
-    c.textAlign = "center";
-    c.fillText("刀阵统领", 210, 105);
-  }
-  c.fillStyle = "#071c22e8";
-  c.fillRect(0, 723, 420, 37);
-  c.fillStyle = "#a4c5ba";
-  c.font = "11px sans-serif";
-  c.textAlign = "left";
-  c.fillText(
-    `境界 ${g.level}  ·  飞刃 ${p.blades.length}/${g.capacity}  ·  坚韧 ${g.toughness}`,
-    20,
-    746,
-  );
-  c.textAlign = "right";
-  c.fillStyle = TIERS[p.tier];
-  c.fillText(
-    ["凡铁", "青锋", "玄刃", "紫霄", "金阙"][p.tier] +
-      (g.equipment ? " · 鸿运符" : ""),
-    400,
-    746,
-  );
   if (g.time < 6) {
     c.fillStyle = "#09272bd9";
     c.beginPath();

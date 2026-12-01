@@ -52,6 +52,9 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
       .getComponent("BladeGame").model;
     g.enemies = [];
     g.spawnClock = 100;
+    g.eliteClock = 100;
+    g.nextBossAt = 100;
+    g.projectiles = [];
     g.bladeDrops = [];
     g.bladeDropClock = 100;
     g.xp = 0;
@@ -94,7 +97,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const stopped = (await state()).x;
   await page.waitForTimeout(200);
   expect((await state()).x).toBe(stopped);
-  expect((await state()).frame).toBe(0);
+  await expect.poll(async () => (await state()).frame).toBe(0);
   await page.evaluate(() => {
     const c = window.cc.director
       .getScene()
@@ -104,6 +107,15 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
     c.model.xp = c.model.xpNeed;
   });
   await expect.poll(async () => (await state()).phase).toBe("upgrade");
+  await page.waitForTimeout(350);
+  await page.touchscreen.tap(210, 608);
+  await page.waitForFunction(
+    () =>
+      window.cc.director
+        .getScene()
+        .getChildByName("Canvas")
+        .getComponent("BladeGame").model.rerolls === 1,
+  );
   await page.waitForTimeout(350);
   await page.touchscreen.tap(210, 310);
   await expect.poll(async () => (await state()).phase).toBe("playing");

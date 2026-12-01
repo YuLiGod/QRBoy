@@ -21,7 +21,7 @@ import {
   game,
   Game as EngineGame,
 } from "cc";
-import { Game, TIERS, Fighter, RULES } from "./core";
+import { Game, TIERS, Fighter, RULES, OPTIONS } from "./core";
 import { FloatingJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
@@ -106,6 +106,13 @@ export class BladeGame extends Component {
       y = 760 - q.y;
     if (this.model.phase === "upgrade") {
       if (Date.now() < this.unfreezeAt) return;
+      if (x > 130 && x < 290 && y > 589 && y < 627) {
+        if (this.model.reroll()) {
+          this.lastPhase = "";
+          this.unfreezeAt = Date.now() + 300;
+        }
+        return;
+      }
       for (let i = 0; i < 3; i++)
         if (x > 18 + i * 130 && x < 142 + i * 130 && y > 270 && y < 566)
           this.model.choose(this.model.choices[i]?.id);
@@ -272,28 +279,6 @@ export class BladeGame extends Component {
         disc(f.x, f.y - 12, f.radius * 0.7, "#f1c9a0");
         disc(f.x, f.y - 20, f.radius * 0.55, "#172831");
       }
-      k.fillColor = color("#172831");
-      const barY =
-        380 -
-        f.y -
-        (f.kind === "boss"
-          ? 57
-          : f.kind === "elite"
-            ? 46
-            : f.kind === "player"
-              ? 39
-              : 35);
-      k.roundRect(f.x - 232, barY - 1, 44, 6, 3);
-      k.fill();
-      k.fillColor = color(f.kind === "player" ? "#94e8bf" : "#e89085");
-      k.roundRect(
-        f.x - 230,
-        barY,
-        Math.max(1, 40 * Math.max(0, f.hp / f.maxHp)),
-        4,
-        2,
-      );
-      k.fill();
       for (const v of g.positions(f)) {
         const a = v.angle + Math.PI / 2;
         const visual = bladeVisual(v.b);
@@ -446,6 +431,7 @@ export class BladeGame extends Component {
     this.hud.string = "";
     if (g.phase !== this.lastPhase) {
       this.lastPhase = g.phase;
+      for (const child of [...this.overlay.children]) child.destroy();
       this.overlay.removeAllChildren();
       this.joystick.end();
       this.touchId = null;
@@ -458,9 +444,10 @@ export class BladeGame extends Component {
             this.overlay,
             "战斗已暂停，点选一张立即变强\n强化角色或刀片，本局持续生效",
             0,
-            130,
-            15,
+            145,
+            13,
           );
+        this.label(this.overlay, `重择机缘 · 余 ${g.rerolls} 次`, 0, -228, 14);
         g.choices.forEach((c, i) => {
           const x = -130 + i * 130;
           const text = (
@@ -476,10 +463,19 @@ export class BladeGame extends Component {
             l.color = new Color(tint);
             return l;
           };
-          text("修 习", 84, 11, "#a9bcb7");
+          text(
+            OPTIONS.some((o) => o.id === c.id)
+              ? `修习 ${g.rank(c.id) + 1} / 3`
+              : c.id.startsWith("supply-")
+                ? "补 给"
+                : "绝 技 · 限 一",
+            84,
+            11,
+            "#a9bcb7",
+          );
           text(c.icon, 22, 32, "#ffe3a2");
           text(c.name.replace("装备 · ", ""), -44, 18, "#ffe3a2");
-          text(c.desc, -98, 14, "#e4e6d9", 70);
+          text(c.desc, -98, 13, "#e4e6d9", 78);
           text("点击修习", -163, 12, "#cfb778");
         });
       }
@@ -517,6 +513,14 @@ export class BladeGame extends Component {
       k.fillColor = new Color(5, 22, 28, 235);
       k.rect(-210, -380, 420, 660);
       k.fill();
+      if (g.phase === "upgrade") {
+        k.fillColor = color("#25473b");
+        k.strokeColor = color("#cba86c");
+        k.lineWidth = 1;
+        k.roundRect(-80, -247, 160, 38, 7);
+        k.fill();
+        k.stroke();
+      }
       if (g.phase === "upgrade")
         for (let i = 0; i < 3; i++) {
           const x = -192 + i * 130,

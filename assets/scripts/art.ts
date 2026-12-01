@@ -53,7 +53,7 @@ export class ArtMotion {
       const dx = prev ? f.x - prev.x : 0,
         dy = prev ? f.y - prev.y : 0,
         distance = Math.hypot(dx, dy);
-      const moving = distance > 0.015 && distance < 30;
+      const moving = distance > 0.015 && distance < 120;
       const travel = moving ? (prev?.travel ?? 0) + distance : 0;
       this.poses.set(f.id, {
         x: f.x,

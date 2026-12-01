@@ -89,14 +89,16 @@ test("same contact cannot drain blade multiple times in one collision", () => {
   assert.equal(a.hp, 4);
   assert.equal(b.hp, 4);
 });
-test("quality upgrade repairs and changes all present and future blades", () => {
+test("old global quality upgrade is removed and guard does not repair blades", () => {
   const g = makeGame(7);
   g.choices = [{ id: "tier" }];
   g.phase = "upgrade";
-  g.choose("tier");
-  assert.equal(g.player.tier, 1);
-  assert.equal(g.toughness, 3);
-  assert.ok(g.player.blades.every((b) => b.hp === 3));
+  assert.equal(g.choose("tier"), false);
+  g.player.blades[0].hp = 1;
+  g.choices = [{ id: "guard" }];
+  assert.equal(g.choose("guard"), true);
+  assert.equal(g.player.blades[0].hp, 1);
+  assert.equal(g.toughness, 2);
 });
 test("long deterministic battle remains bounded and free from NaN", () => {
   const g = makeGame(9);
@@ -364,7 +366,7 @@ test("broken blades scatter tier-colored fragments; last blade never shatters", 
 
 test("blade loot quality is time-gated even with maximum luck", () => {
   const g = makeGame(801);
-  g.luck = 0.75;
+  g.ranks.luck = 3;
   for (const [time, cap] of [
     [0, 0],
     [59.9, 0],
@@ -396,7 +398,7 @@ test("individual blade loot adds one, retains quality, and replaces only a weake
   assert.equal(g.bladeDrops.length, 0);
   const gold = p.blades.at(-1);
   assert.equal(gold.tier, 4);
-  assert.equal(gold.maxHp, g.toughness + 4);
+  assert.equal(gold.maxHp, 3);
   assert.ok(g.bladeDamage(gold) > g.bladeDamage(p.blades[0]));
   g.choices = [{ id: "tier" }];
   g.phase = "upgrade";
@@ -453,7 +455,7 @@ test("all ordinary monsters are unarmed; elites and bosses reward experience and
   g.player.maxHp = 1e6;
   const e = g.spawn("elite", g.player.x + 100, g.player.y);
   const count = e.bladeReward.length;
-  assert.equal(count, 5);
+  assert.equal(count, e.eliteStyle === "blade" ? 5 : 3);
   e.blades = [];
   e.hp = 0;
   g.tick(0.02);

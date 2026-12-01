@@ -52,3 +52,18 @@ test("terrain covers viewport edges across tile boundaries and map corners", asy
           );
     }
 });
+
+test("low frame rate movement still animates instead of being mistaken for teleportation", () => {
+  const g = new Game(1602),
+    motion = new ArtMotion();
+  g.enemies = [];
+  g.spawnClock = 999;
+  g.input = { x: 1, y: 0 };
+  motion.update(g);
+  g.tick(0.2);
+  motion.update(g);
+  assert.ok(motion.get(g.player).frame > 0);
+  g.player.x += 200;
+  motion.update(g);
+  assert.equal(motion.get(g.player).frame, 0);
+});

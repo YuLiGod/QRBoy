@@ -1,0 +1,181 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  Game,
+  OPTIONS,
+  ULTIMATES,
+  BLADE_TOUGHNESS,
+} from "../dist/assets/scripts/core.js";
+import { HudDesign } from "../dist/assets/scripts/hud-design.js";
+function game() {
+  const g = new Game(1601);
+  g.enemies = [];
+  g.spawnClock = g.eliteClock = g.nextBossAt = 999;
+  g.bladeDropClock = 999;
+  return g;
+}
+function pick(g, id) {
+  g.phase = "upgrade";
+  g.choices = [{ id }];
+  return g.choose(id);
+}
+test("all ten upgrades cap at three; damage is additive; maxed pools still offer choices", () => {
+  const g = game();
+  for (const c of OPTIONS) {
+    for (let i = 0; i < 3; i++) assert.equal(pick(g, c.id), true);
+    assert.equal(pick(g, c.id), false);
+  }
+  assert.equal(g.player.damage, 12 * 1.36);
+  assert.equal(g.critChance, 0.29);
+  assert.equal(g.leechRate, 0.06);
+  assert.ok(g.player.blades.every((b) => b.maxHp <= 3));
+  g.level = 10;
+  g.offer();
+  assert.equal(g.choices.length, 3);
+  assert.ok(g.choices.every((c) => !OPTIONS.some((o) => o.id === c.id)));
+});
+test("first three cards are simple; rerolls consume only two uses and no XP or levels", () => {
+  const g = game();
+  g.offer();
+  assert.ok(
+    g.choices.every((c) =>
+      ["blade", "damage", "health", "speed", "spin"].includes(c.id),
+    ),
+  );
+  const xp = g.xp;
+  assert.equal(g.reroll(), true);
+  assert.equal(g.reroll(), true);
+  assert.equal(g.reroll(), false);
+  assert.equal(g.level, 1);
+  assert.equal(g.xp, xp);
+});
+test("lifesteal ignores overkill and invulnerable hits and shares one rolling heal cap", () => {
+  const g = game();
+  g.ranks.leech = 3;
+  g.player.hp = 50;
+  const e = g.spawn("grunt");
+  e.hp = 5;
+  g.hitEnemy(e, 1000);
+  assert.ok(Math.abs(g.player.hp - 50.3) < 1e-8);
+  g.hitEnemy(e, 1000);
+  assert.ok(Math.abs(g.player.hp - 50.3) < 1e-8);
+  for (let i = 0; i < 40; i++) {
+    const e = g.spawn("grunt");
+    e.hp = 1000;
+    g.hitEnemy(e, 1000);
+  }
+  assert.ok(Math.abs(g.player.hp - 53) < 1e-8);
+  g.time = 1.01;
+  const next = g.spawn("grunt");
+  next.hp = 1000;
+  g.hitEnemy(next, 1000);
+  assert.ok(Math.abs(g.player.hp - 56) < 1e-8);
+  g.player.hp = g.player.maxHp;
+  g.time = 3;
+  g.hitEnemy(g.spawn("grunt"), 1000);
+  g.player.hp = 50;
+  g.hitEnemy(g.spawn("grunt"), 1000);
+  assert.ok(g.player.hp <= 53);
+});
+test("clashes do not heal and guard neither repairs nor raises blade durability", () => {
+  const g = game();
+  g.ranks.leech = 3;
+  g.player.hp = 50;
+  const e = g.spawn("elite");
+  g.clash(g.player, g.player.blades[0], e, e.blades[0]);
+  assert.equal(g.player.hp, 50);
+  for (let tier = 0; tier < 5; tier++) {
+    g.capacity = 40;
+    g.collectBlade({ id: 9, x: 0, y: 0, tier, life: 90 });
+    assert.equal(g.player.blades.at(-1).maxHp, BLADE_TOUGHNESS[tier]);
+  }
+});
+test("one ultimate only, with conditional unlocks and tradeoffs", () => {
+  for (const c of ULTIMATES) {
+    const g = game();
+    g.level = 6;
+    g.ranks = { blade: 2, spin: 2, pierce: 2, crit: 2, leech: 2, health: 2 };
+    assert.ok(g.eligibleUltimates().some((u) => u.id === c.id));
+    const capacity = g.capacity;
+    assert.equal(pick(g, c.id), true);
+    assert.equal(g.eligibleUltimates().length, 0);
+    assert.equal(pick(g, ULTIMATES.find((u) => u.id !== c.id).id), false);
+    if (c.id === "myriad") {
+      assert.equal(g.capacity, capacity + 8);
+      assert.ok(
+        Math.abs(g.bladeDamage(g.player.blades[0]) - 12 * 0.85) < 0.0001,
+      );
+    } else {
+      g.player.invincible = 0;
+      g.damage(g.player, 10);
+      assert.equal(g.player.hp, 89);
+    }
+  }
+  const g = game();
+  g.ranks = { leech: 3, health: 1 };
+  g.level = 6;
+  pick(g, "blood");
+  g.player.hp = 40;
+  assert.equal(g.leechCap, 4);
+  assert.equal(g.bladeDamage(g.player.blades[0]), 15);
+  g.player.hp = 60;
+  assert.equal(g.leechCap, 3);
+  assert.equal(g.bladeDamage(g.player.blades[0]), 12);
+});
+test("HUD shows elite numeric HP, player state and capped upgrade seals", () => {
+  const g = game();
+  g.time = 70;
+  const e = g.spawn("elite", g.player.x + 80, g.player.y);
+  e.hp = 37;
+  g.ranks.leech = 2;
+  const hud = new HudDesign().draw(g, 0.02);
+  assert.ok(hud.texts.some((t) => t.text === `37 / ${Math.ceil(e.maxHp)}`));
+  assert.ok(hud.texts.some((t) => t.text.includes("吸血 4%")));
+  assert.ok(hud.texts.some((t) => t.text.includes("气血")));
+  assert.ok(OPTIONS.every((c) => hud.texts.some((t) => t.text === c.name)));
+  for (const s of hud.shapes)
+    if (s.kind === "box") {
+      assert.ok(s.w >= 0);
+      assert.ok(s.h >= 0);
+    }
+});
+test("ranged and charging elites telegraph, then attack; projectiles stop during upgrade", () => {
+  for (const style of ["ranged", "dash"]) {
+    const g = game(),
+      e = g.spawn("elite", g.player.x + 160, g.player.y);
+    e.eliteStyle = style;
+    e.attack = 0;
+    e.speed = 0;
+    e.blades = [];
+    g.tick(0.02);
+    assert.ok(e.warn > 0);
+    const x = e.x;
+    for (let i = 0; i < 50; i++) g.tick(0.02);
+    if (style === "ranged") assert.ok(g.projectiles.length > 0);
+    else assert.ok(e.x < x);
+    g.offer();
+    const time = g.time,
+      shots = JSON.stringify(g.projectiles);
+    g.tick(0.1);
+    assert.equal(g.time, time);
+    assert.equal(JSON.stringify(g.projectiles), shots);
+  }
+});
+
+test("pierce breaks enemy blades, breaker buff expires, and guard caps without restoration", () => {
+  const g = game();
+  g.ranks.pierce = 3;
+  g.ranks.guard = 3;
+  g.ultimate = "breaker";
+  g.random = () => 0;
+  const e = g.spawn("elite");
+  e.blades[0].hp = 2;
+  const blade = g.player.blades[0],
+    hp = blade.hp;
+  g.clash(g.player, blade, e, e.blades[0]);
+  assert.equal(blade.hp, hp);
+  assert.equal(g.furyUntil, g.time + 3);
+  assert.equal(g.bladeDamage(blade), 15);
+  g.time = 3.01;
+  assert.equal(g.bladeDamage(blade), 12);
+});

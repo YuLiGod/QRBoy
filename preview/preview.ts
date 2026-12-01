@@ -115,6 +115,7 @@ function overlay() {
   panel.classList.toggle("hidden", phase === "playing");
   const cards = el("cards");
   cards.replaceChildren();
+  document.getElementById("reroll")?.remove();
   el("action").classList.toggle(
     "hidden",
     phase === "upgrade" || phase === "playing",
@@ -131,13 +132,26 @@ function overlay() {
     for (const c of game.choices) {
       const b = document.createElement("button");
       b.className = "card";
-      b.innerHTML = `<span class="sigil">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small></span>`;
+      b.innerHTML = `<span class="sigil">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small><small>${game.rank(c.id) ? `已修 ${game.rank(c.id)} / 3` : ""}</small></span>`;
       b.onclick = () => {
         if (performance.now() < releaseAt) return;
         game.choose(c.id);
       };
       cards.append(b);
     }
+    const reroll = document.createElement("button");
+    reroll.id = "reroll";
+    reroll.className = "primary";
+    reroll.textContent = `重择机缘 · 余 ${game.rerolls} 次`;
+    reroll.disabled = game.rerolls === 0;
+    reroll.onclick = () => {
+      if (performance.now() < releaseAt) return;
+      if (game.reroll()) {
+        shown = "";
+        overlay();
+      }
+    };
+    cards.after(reroll);
   } else if (phase === "paused") {
     el("eyebrow").textContent = "歇息 · 调息";
     el("title").textContent = "稍作休整";
