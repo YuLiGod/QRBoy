@@ -35,7 +35,7 @@
     "occlusion-query": "off",
     "geometry-renderer": "off",
     "debug-renderer": "off",
-    "audio": "off",
+    "audio": "on",
     "video": "off",
     "xr": "off",
     "light-probe": "off",

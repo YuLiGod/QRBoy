@@ -1,6 +1,17 @@
 import { Game } from "../assets/scripts/core.js";
 import { FloatingJoystick } from "../assets/scripts/joystick.js";
 import { paint } from "./paint.js";
+const sounds = Object.fromEntries(
+  ["clash", "break"].map((name) => [
+    name,
+    Array.from(
+      { length: 3 },
+      () => new Audio(`/assets/resources/audio/${name}.wav`),
+    ),
+  ]),
+) as Record<string, HTMLAudioElement[]>;
+let soundReadyAt = 0,
+  soundIndex = 0;
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!,
   ctx = canvas.getContext("2d")!;
 export let game = new Game();
@@ -153,6 +164,15 @@ function frame(now: number) {
     };
   else if (pointer === null) game.input = { x: 0, y: 0 };
   game.tick((now - last) / 1000);
+  const pending = game.sounds.splice(0);
+  if (pending.length && game.phase === "playing" && now >= soundReadyAt) {
+    const name = pending.includes("break") ? "break" : "clash";
+    const clip = sounds[name][soundIndex++ % 3];
+    clip.currentTime = 0;
+    clip.volume = name === "break" ? 0.65 : 0.45;
+    void clip.play().catch(() => {});
+    soundReadyAt = now + 85;
+  }
   last = now;
   paint(ctx, game);
   overlay();

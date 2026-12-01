@@ -1,6 +1,7 @@
 import { Game, Fighter, TIERS, RULES } from "../assets/scripts/core.js";
 import { LANDMARKS, MINIMAP } from "../assets/scripts/world.js";
 import { CRESCENT } from "../assets/scripts/blade-shape.js";
+import { bladeVisual, impactPieces } from "../assets/scripts/feedback.js";
 export function paint(c: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   c.clearRect(0, 0, 420, 760);
@@ -158,12 +159,13 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
     for (let i = 0; i < blades.length; i++) {
       const { b, x, y } = blades[i];
       c.save();
-      c.translate(x, y);
+      const visual = bladeVisual(b);
+      c.translate(x + visual.shake, y);
       c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length + Math.PI / 2);
-      c.globalAlpha = b.stun > 0 ? 0.3 : 1;
+      c.globalAlpha = visual.alpha;
       c.shadowBlur = f.tier > 0 ? 8 : 3;
       c.shadowColor = TIERS[f.tier];
-      c.fillStyle = TIERS[f.tier];
+      c.fillStyle = visual.flash ? "#ffffff" : TIERS[f.tier];
       c.strokeStyle = "#24353c";
       c.lineWidth = 1.4;
       c.beginPath();
@@ -194,6 +196,30 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   }
   for (const e of g.enemies) if (g.visible(e.x, e.y)) person(e);
   person(p);
+  for (const impact of g.impacts) {
+    if (!g.visible(impact.x, impact.y, 30)) continue;
+    for (const part of impactPieces(impact)) {
+      c.save();
+      c.translate(part.x, part.y);
+      c.rotate(part.angle);
+      c.globalAlpha = part.alpha;
+      c.fillStyle = c.strokeStyle = impact.color;
+      c.lineWidth = 2;
+      c.beginPath();
+      if (impact.broken) {
+        c.moveTo(-part.size, -part.size * 0.5);
+        c.lineTo(part.size, 0);
+        c.lineTo(0, part.size);
+        c.closePath();
+        c.fill();
+      } else {
+        c.moveTo(0, 0);
+        c.lineTo(part.size, 0);
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
   for (const e of g.effects) {
     c.globalAlpha = Math.min(1, e.life * 3);
     c.fillStyle = e.color;

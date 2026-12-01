@@ -22,6 +22,7 @@ export interface Blade {
   hp: number;
   maxHp: number;
   stun: number;
+  flash: number;
 }
 export interface Fighter {
   id: number;
@@ -55,6 +56,15 @@ export interface Effect {
   color: string;
   life: number;
   maxLife: number;
+}
+export interface Impact {
+  x: number;
+  y: number;
+  life: number;
+  duration: number;
+  color: string;
+  broken: boolean;
+  seed: number;
 }
 export interface Choice {
   id: string;
@@ -91,6 +101,8 @@ export class Game {
   enemies: Fighter[] = [];
   drops: Drop[] = [];
   effects: Effect[] = [];
+  impacts: Impact[] = [];
+  sounds: ("clash" | "break")[] = [];
   capacity = 3;
   toughness = 2;
   xp = 0;
@@ -138,7 +150,7 @@ export class Game {
     return this.seed / 4294967296;
   }
   private blade(hp: number): Blade {
-    return { id: ++this.sequence, hp, maxHp: hp, stun: 0 };
+    return { id: ++this.sequence, hp, maxHp: hp, stun: 0, flash: 0 };
   }
   private fighter(kind: Fighter["kind"], x: number, y: number): Fighter {
     return {
@@ -286,10 +298,24 @@ export class Game {
     const key = ab.id + ":" + bb.id;
     if ((this.pairs.get(key) ?? -100) > this.time) return;
     this.pairs.set(key, this.time + RULES.clashCooldown);
+    // Capture blade positions before removing any: the ring redistributes afterward.
+    const ap = this.positions(a).find((p) => p.b === ab)!;
+    const bp = this.positions(b).find((p) => p.b === bb)!;
+    let broken = false;
+    this.impacts.push({
+      x: (ap.x + bp.x) / 2,
+      y: (ap.y + bp.y) / 2,
+      life: 0.22,
+      duration: 0.22,
+      color: "#fff0ae",
+      broken: false,
+      seed: ab.id + bb.id,
+    });
     for (const [f, blade] of [
       [a, ab],
       [b, bb],
     ] as [Fighter, Blade][]) {
+      blade.flash = 0.1;
       blade.hp--;
       blade.stun = 0.12;
       if (blade.hp <= 0) {
@@ -298,10 +324,23 @@ export class Game {
           blade.stun = RULES.lastBladeStun;
         } else {
           f.blades = f.blades.filter((z) => z !== blade);
-          this.effect(f.x, f.y, "碎刃", TIERS[f.tier]);
+          broken = true;
+          const pos = blade === ab ? ap : bp;
+          this.impacts.push({
+            x: pos.x,
+            y: pos.y,
+            life: 0.42,
+            duration: 0.42,
+            color: TIERS[f.tier],
+            broken: true,
+            seed: blade.id,
+          });
         }
       }
     }
+    this.impacts = this.impacts.slice(-32);
+    this.sounds.push(broken ? "break" : "clash");
+    this.sounds = this.sounds.slice(-16);
   }
   damage(target: Fighter, amount: number, critical = false) {
     if (target.invincible > 0 || target.hp <= 0) return;
@@ -461,6 +500,7 @@ export class Game {
     const p = this.player;
     for (const [key, expiry] of this.pairs)
       if (expiry < this.time - 1) this.pairs.delete(key);
+    this.impacts = this.impacts.filter((e) => (e.life -= dt) > 0);
     this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
     for (const e of this.effects) e.y -= dt * 30;
     const length = Math.hypot(this.input.x, this.input.y);
@@ -502,7 +542,10 @@ export class Game {
     for (const f of [p, ...this.enemies]) {
       f.angle += f.spin * dt;
       f.invincible = Math.max(0, f.invincible - dt);
-      for (const b of f.blades) b.stun = Math.max(0, b.stun - dt);
+      for (const b of f.blades) {
+        b.stun = Math.max(0, b.stun - dt);
+        b.flash = Math.max(0, b.flash - dt);
+      }
     }
     for (const e of this.enemies) {
       const dx = p.x - e.x,
@@ -528,10 +571,7 @@ export class Game {
       for (const a of pp)
         for (const b of ep)
           if (Math.hypot(a.x - b.x, a.y - b.y) < RULES.bladeHitRadius * 2) {
-            const n = p.blades.length + e.blades.length;
             this.clash(p, a.b, e, b.b);
-            if (n !== p.blades.length + e.blades.length)
-              this.effect((a.x + b.x) / 2, (a.y + b.y) / 2, "✧", "#fff5bd");
           }
       for (const a of pp)
         if (

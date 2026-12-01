@@ -1,6 +1,9 @@
 import {
   _decorator,
   Component,
+  AudioClip,
+  AudioSource,
+  resources,
   Node,
   Graphics,
   Color,
@@ -22,10 +25,15 @@ import { Game, TIERS, Fighter, RULES } from "./core";
 import { FloatingJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
+import { bladeVisual, impactPieces } from "./feedback";
 const { ccclass } = _decorator;
 @ccclass("BladeGame")
 export class BladeGame extends Component {
   private model = new Game();
+  private audio!: AudioSource;
+  private clips: Partial<Record<"clash" | "break", AudioClip>> = {};
+  private soundReadyAt = 0;
+
   private ink!: Graphics;
   private hud!: Label;
   private overlay!: Node;
@@ -35,6 +43,11 @@ export class BladeGame extends Component {
   private touchId: number | null = null;
   private unfreezeAt = 0;
   onLoad() {
+    this.audio = this.node.addComponent(AudioSource);
+    for (const name of ["clash", "break"] as const)
+      resources.load(`audio/${name}`, AudioClip, (error, clip) => {
+        if (!error && this.isValid) this.clips[name] = clip;
+      });
     view.setDesignResolutionSize(420, 760, ResolutionPolicy.SHOW_ALL);
     this.node.layer = Layers.Enum.UI_2D;
     const draw = new Node("Arena");
@@ -129,6 +142,17 @@ export class BladeGame extends Component {
   }
   update(dt: number) {
     this.model.tick(dt);
+    const sounds = this.model.sounds.splice(0);
+    if (
+      sounds.length &&
+      this.model.phase === "playing" &&
+      Date.now() >= this.soundReadyAt
+    ) {
+      const name = sounds.includes("break") ? "break" : "clash";
+      const clip = this.clips[name];
+      if (clip) this.audio.playOneShot(clip, name === "break" ? 0.65 : 0.45);
+      this.soundReadyAt = Date.now() + 85;
+    }
     this.render();
   }
   private render() {
@@ -229,7 +253,8 @@ export class BladeGame extends Component {
           f.angle +
           (f.blades.indexOf(v.b) * Math.PI * 2) / f.blades.length +
           Math.PI / 2;
-        const x = v.x - 210,
+        const visual = bladeVisual(v.b);
+        const x = v.x - 210 + visual.shake,
           y = 380 - v.y;
         // Simulation uses screen coordinates (+Y down); Cocos uses +Y up.
         const point = (u: number, w: number): [number, number] => [
@@ -242,8 +267,8 @@ export class BladeGame extends Component {
             ...point(q[2], q[3]),
             ...point(q[4], q[5]),
           );
-        const alpha = v.b.stun > 0 ? 75 : 255;
-        const tint = color(TIERS[f.tier]);
+        const alpha = Math.round(visual.alpha * 255);
+        const tint = color(visual.flash ? "#ffffff" : TIERS[f.tier]);
         tint.a = alpha;
         k.fillColor = tint;
         k.strokeColor = new Color(36, 53, 60, alpha);
@@ -271,6 +296,38 @@ export class BladeGame extends Component {
       if (g.visible(e.x, e.y))
         fighter({ ...e, x: e.x - camera.x, y: e.y - camera.y });
     fighter({ ...p, x: p.x - camera.x, y: p.y - camera.y });
+    for (const impact of g.impacts) {
+      if (!g.visible(impact.x, impact.y, 30)) continue;
+      for (const part of impactPieces(impact)) {
+        const tint = color(impact.color);
+        tint.a = Math.round(part.alpha * 255);
+        k.fillColor = k.strokeColor = tint;
+        k.lineWidth = 2;
+        const point = (u: number, v: number): [number, number] => [
+          part.x -
+            camera.x -
+            210 +
+            Math.cos(part.angle) * u -
+            Math.sin(part.angle) * v,
+          380 -
+            (part.y -
+              camera.y +
+              Math.sin(part.angle) * u +
+              Math.cos(part.angle) * v),
+        ];
+        if (impact.broken) {
+          k.moveTo(...point(-part.size, -part.size * 0.5));
+          k.lineTo(...point(part.size, 0));
+          k.lineTo(...point(0, part.size));
+          k.close();
+          k.fill();
+        } else {
+          k.moveTo(...point(0, 0));
+          k.lineTo(...point(part.size, 0));
+          k.stroke();
+        }
+      }
+    }
     k.fillColor = color("#0b242a");
     k.rect(-210, 297, 420, 83);
     k.fill();

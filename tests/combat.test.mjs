@@ -317,3 +317,45 @@ test("all ordinary enemy types get stronger during endless survival", () => {
     assert.ok(late.damage > early.damage);
   }
 });
+
+test("blade impact feedback is located at contact, gated by cooldown and expires", () => {
+  const g = makeGame(101),
+    e = g.spawn("grunt", 350, 420);
+  const a = g.player.blades[0],
+    b = e.blades[0];
+  a.hp = a.maxHp = b.hp = b.maxHp = 3;
+  const ap = g.positions(g.player)[0],
+    bp = g.positions(e)[0];
+  g.clash(g.player, a, e, b);
+  assert.equal(g.impacts.length, 1);
+  assert.equal(g.impacts[0].x, (ap.x + bp.x) / 2);
+  assert.equal(g.impacts[0].y, (ap.y + bp.y) / 2);
+  assert.deepEqual(g.sounds, ["clash"]);
+  assert.ok(a.flash > 0);
+  a.stun = b.stun = 0;
+  g.clash(g.player, a, e, b);
+  assert.equal(g.impacts.length, 1);
+  g.enemies = [];
+  for (let i = 0; i < 30; i++) g.tick(0.02);
+  assert.equal(g.impacts.length, 0);
+  assert.equal(a.flash, 0);
+});
+test("broken blades scatter tier-colored fragments; last blade never shatters", () => {
+  const g = makeGame(102),
+    e = g.spawn("grunt", 350, 420);
+  g.player.blades = [g.player.blades[0]];
+  const a = g.player.blades[0],
+    b = e.blades[0];
+  a.hp = 1;
+  b.hp = 1;
+  e.tier = 3;
+  const bp = g.positions(e)[0];
+  g.clash(g.player, a, e, b);
+  const fragments = g.impacts.filter((x) => x.broken);
+  assert.equal(fragments.length, 1);
+  assert.equal(fragments[0].x, bp.x);
+  assert.equal(fragments[0].color, "#c797ff");
+  assert.deepEqual(g.sounds, ["break"]);
+  assert.equal(g.player.blades[0], a);
+  assert.ok(a.stun > 0.6);
+});
