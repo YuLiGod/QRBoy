@@ -572,3 +572,40 @@ test("blade supplies arrive sooner and closer with a wider starting orbit", () =
     g.positions(g.player).every((p) => Math.abs(p.radius - 71) < 0.001),
   );
 });
+
+test("10 to 60 FPS preserve movement speed and elapsed time", () => {
+  for (const fps of [10, 18, 20, 30, 60]) {
+    const g = makeGame(1401);
+    g.input = { x: 1, y: 0 };
+    const x = g.player.x;
+    for (let i = 0; i < fps; i++) g.tick(1 / fps);
+    assert.ok(
+      Math.abs(g.player.x - x - RULES.playerBaseSpeed) < 0.001,
+      `fps ${fps}`,
+    );
+    assert.ok(Math.abs(g.time - 1) < 0.00001);
+  }
+});
+test("low FPS substeps preserve body collision and stop when upgrade pauses play", () => {
+  const g = makeGame(1402);
+  g.input = { x: 1, y: 0 };
+  const e = g.spawn("grunt", g.player.x + 60, g.player.y);
+  e.speed = 0;
+  for (let i = 0; i < 10; i++) g.tick(0.1);
+  assert.ok(g.player.x <= e.x - e.radius - g.player.radius + 0.01);
+  const h = makeGame(1403);
+  h.nextUpgradeAt = 0;
+  h.xp = h.xpNeed;
+  h.tick(0.1);
+  assert.equal(h.phase, "upgrade");
+  assert.ok(h.time <= 0.02);
+  h.tick(100);
+  assert.ok(h.time <= 0.02);
+  const stalled = makeGame(1404);
+  stalled.input = { x: 1, y: 0 };
+  const x = stalled.player.x;
+  stalled.tick(100);
+  assert.ok(stalled.player.x - x <= RULES.playerBaseSpeed * 0.2 + 0.001);
+  for (const dt of [NaN, Infinity, -1]) stalled.tick(dt);
+  assert.ok(Number.isFinite(stalled.player.x));
+});

@@ -65,7 +65,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   });
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 275, y: 420 }],
+    touchPoints: [{ x: 216, y: 420 }],
   });
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
   await expect.poll(async () => (await state()).frame).toBeGreaterThan(0);
@@ -75,7 +75,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const turning = (await state()).x;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 230, y: 420 }],
+    touchPoints: [{ x: 212, y: 420 }],
   });
   await expect.poll(async () => (await state()).x).toBeLessThan(turning);
   await client.send("Input.dispatchTouchEvent", {

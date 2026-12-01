@@ -20,14 +20,14 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
   const box = await page.locator("canvas").boundingBox();
   await page.mouse.move(box.x + 190, box.y + 400);
   await page.mouse.down();
-  await page.mouse.move(box.x + 250, box.y + 400);
+  await page.mouse.move(box.x + 196, box.y + 400);
   await expect(page.locator("#joy")).toBeVisible();
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
   const moved = (await state()).x;
   await page.waitForTimeout(200);
   expect((await state()).x).toBeGreaterThan(moved); // Holding the visible knob keeps walking.
   const turning = (await state()).x;
-  await page.mouse.move(box.x + 205, box.y + 400);
+  await page.mouse.move(box.x + 192, box.y + 400);
   await expect.poll(async () => (await state()).x).toBeLessThan(turning);
   await page.mouse.up();
   await expect(page.locator("#joy")).toBeHidden();

@@ -595,7 +595,7 @@ export class Game {
     const steps = Math.ceil(Math.hypot(x, y) / 8);
     for (let i = 0; i < steps && this.phase === "playing"; i++) {
       this.movePlayer(x / steps, y / steps);
-      this.tick(0);
+      this.step(0);
     }
   }
   // Sweep a circle against live enemy bodies and arena edges. Keep tangential
@@ -647,8 +647,15 @@ export class Game {
     }
   }
   tick(dt: number) {
-    if (this.phase !== "playing") return;
-    dt = Math.min(dt, 0.04);
+    if (this.phase !== "playing" || !Number.isFinite(dt) || dt <= 0) return;
+    // Preserve elapsed time at low FPS without taking large collision steps.
+    // Long stalls/background resumes are bounded to avoid a catch-up teleport.
+    const elapsed = Math.min(dt, 0.2);
+    const steps = Math.ceil(elapsed / 0.02);
+    for (let i = 0; i < steps && this.phase === "playing"; i++)
+      this.step(elapsed / steps);
+  }
+  private step(dt: number) {
     this.time += dt;
     const p = this.player;
     for (const [key, expiry] of this.pairs)
