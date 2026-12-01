@@ -7,4 +7,15 @@
 - 在 Cocos 构建面板选择微信小游戏，填写上述 AppID，生成构建目录后用微信开发者工具打开。
 - 微信登录用户需要是该小游戏的管理员或开发成员。
 - 开发者工具点击「预览」，Android 手机使用相应微信扫码。需要调试日志时使用「真机调试」。
-- 尚未进行微信构建与 Android 真机验收；先验收战斗原型。
+- 已完成微信小游戏构建，精简版输出约 1.8MB；尚未完成 Android 真机验收。开发者工具当前需要重新扫码登录。
+
+## 本机编辑器
+安装位置：`/Applications/CocosCreator-3.8.8/CocosCreator.app`。官方来源：https://www.cocos.com/en/creator-download ，已验证 macOS 应用签名。
+
+构建配置位于 `build-configs/wechatgame.json`。命令行：
+
+```sh
+/Applications/CocosCreator-3.8.8/CocosCreator.app/Contents/MacOS/CocosCreator --project /Users/icourt/ai/blade-xia --build 'configPath=/Users/icourt/ai/blade-xia/build-configs/wechatgame.json'
+```
+
+已生成构建目录：`/Users/icourt/ai/blade-xia/build/wechatgame`。微信开发者工具登录后导入该目录。

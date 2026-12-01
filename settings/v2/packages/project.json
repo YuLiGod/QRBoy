@@ -1,1 +1,16 @@
-{"general":{"designResolution":{"width":420,"height":760,"fitWidth":true,"fitHeight":true}}}
+{
+  "general": {
+    "designResolution": {
+      "width": 420,
+      "height": 760,
+      "fitWidth": true,
+      "fitHeight": true
+    }
+  },
+  "__version__": "1.0.6",
+  "fbx": {
+    "legacyFbxImporter": {
+      "visible": true
+    }
+  }
+}

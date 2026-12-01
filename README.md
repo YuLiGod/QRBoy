@@ -28,10 +28,10 @@ npm run preview
 
 - assets/scripts/core.ts：无引擎依赖的战斗模型。
 - assets/scripts/BladeGame.ts：Cocos 场景组件。
-- assets/scripts/paint.ts、preview.ts：浏览器原型画面与操作。
+- preview/paint.ts、preview.ts：浏览器原型画面与操作。
 - tests：碰刀、保底刀、补刀、升级、Boss 与长局稳定性测试。
 
-Cocos 编辑器固定 3.8.8。微信构建与真机步骤见 docs/WECHAT.md。
+Cocos 编辑器固定 3.8.8，已安装至 /Applications/CocosCreator-3.8.8。已构建 Web Mobile 与微信小游戏，微信包约 1.8MB。微信构建与真机步骤见 docs/WECHAT.md。
 
 ## 验证
 
@@ -40,3 +40,7 @@ npm test
 ```
 
 当前是单关战斗原型，尚未完成正式美术、音效、多关卡、完整装备仓库、广告、上线审核及 Android 真机验收。不需要服务器或 AppSecret。
+
+## Cocos 验证
+
+引擎 Web Mobile 构建后，运行 `npx playwright test --config=playwright.cocos.config.mjs` 检查引擎触控与升级选卡。

@@ -1,1 +1,7 @@
-{"extends":"./temp/tsconfig.cocos.json","compilerOptions":{"strict":true},"exclude":["assets/scripts/preview.ts","assets/scripts/paint.ts","node_modules","dist"]}
+{
+  "extends": "./temp/tsconfig.cocos.json",
+  "compilerOptions": {
+    "strict": true
+  },
+  "exclude": ["preview", "node_modules", "dist"]
+}

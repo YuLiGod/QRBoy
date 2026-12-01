@@ -1,6 +1,21 @@
 {
-  "name": "qianren-xiaoxia", "version": "0.1.0", "private": true,
-  "type": "module", "creator": {"version":"3.8.8"},
-  "scripts": {"build:preview":"tsc -p tsconfig.preview.json", "test":"npm run build:preview && node --test tests/*.test.mjs", "preview":"node tools/serve.mjs"},
-  "devDependencies": {"typescript":"5.7.3", "@playwright/test":"1.51.1"}
+  "name": "qianren-xiaoxia",
+  "version": "3.8.8",
+  "private": true,
+  "type": "module",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "scripts": {
+    "build:preview": "tsc -p tsconfig.preview.json",
+    "test": "npm run build:preview && node --test tests/*.test.mjs",
+    "preview": "node tools/serve.mjs",
+    "test:browser": "npm run build:preview && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.51.1",
+    "prettier": "^3.4.2",
+    "typescript": "5.7.3"
+  },
+  "uuid": "726b6ec8-b2ab-4da7-a39a-524f6472ee2d"
 }

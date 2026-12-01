@@ -1,0 +1,20 @@
+# 原型验证 · 2026-12-01
+
+## 战斗模型
+`npm test`：8 项通过，覆盖三弱刀换一强刀、最后一刀保护与死亡、碎片补刀继承、暂停/选卡冻结、Boss 胜利、碰撞冷却、品质修复、长局稳定性。
+
+## 浏览器操作
+`npm run test:browser`：通过。手机尺寸下拖动移动、暂停恢复、升级选卡、失败重开。无 JavaScript 运行时异常。
+
+## Cocos 构建与操作
+官方 3.8.8 安装包，macOS 签名验证通过；编辑器安装在 `/Applications/CocosCreator-3.8.8`。
+
+Web Mobile 与微信小游戏均构建成功（Cocos CLI 成功退出码为 36）。引擎 Web 页面完成截图检查；`npx playwright test --config=playwright.cocos.config.mjs` 验证实际 Cocos 场景的触控移动与升级选卡通过。
+
+微信模块精简后构建目录约 1.8MB，AppID 已写入生成的 project.config.json，竖屏配置正确。未执行上传和发布。
+
+## 待完成
+- 微信开发者工具提示登录过期，需管理员扫码登录后导入 `build/wechatgame`。
+- 尚未完成 Android 真机性能与兼容性测试。
+- GitHub HTTPS 终端认证缺失，现有 SSH 身份也未被 GitHub 授权；本地提交已保存，尚未推送。用户正在完成 YuLiGod 本机登录。
+- 正式美术、音效、装备扩展与游戏平衡还需后续迭代。

@@ -1,79 +1,445 @@
 // Rendering-independent deterministic combat model. Coordinates use a 420 x 760 arena.
-export const RULES = {width:420,height:760,bossAt:150,maxBlades:12,bladeRadius:61,bladeHitRadius:12,clashCooldown:.28,lastBladeStun:.65,playerInvincible:.65};
-export const TIERS = ['#dce6ed','#7bdf9c','#69bdff','#c797ff','#ffd36c'];
-export type Phase='playing'|'upgrade'|'paused'|'won'|'lost';
-export interface Blade {id:number; hp:number; maxHp:number; stun:number}
-export interface Fighter {id:number;x:number;y:number;radius:number;hp:number;maxHp:number;speed:number;angle:number;orbit:number;spin:number;damage:number;tier:number;blades:Blade[];invincible:number;kind:'player'|'grunt'|'runner'|'guard'|'elite'|'boss'; attack:number;warn:number}
-export interface Drop {x:number;y:number;xp:number;shards:number}
-export interface Effect {x:number;y:number;text:string;color:string;life:number;maxLife:number}
-export interface Choice {id:string;name:string;desc:string;icon:string}
-const OPTIONS:Choice[]=[
-{id:'blade',name:'添刃',desc:'刀片容量 +1，立即补满',icon:'✦'},
-{id:'damage',name:'淬刃',desc:'飞刀伤害 +25%',icon:'刃'},
-{id:'tough',name:'锻骨',desc:'刀片坚韧 +1，修复刀阵',icon:'盾'},
-{id:'health',name:'根骨',desc:'生命上限 +25，恢复 40',icon:'心'},
-{id:'luck',name:'气运',desc:'暴击率 +10%',icon:'运'},
-{id:'speed',name:'身法',desc:'移速 +12%，恢复 15 生命',icon:'风'},
-{id:'tier',name:'刀阵进阶',desc:'品质提升，伤害与坚韧增强',icon:'升'},
-{id:'spin',name:'疾旋',desc:'刀阵旋转速度 +18%',icon:'旋'},
-{id:'equipment',name:'装备 · 鸿运符',desc:'佩戴护符：暴击率 +15%',icon:'符'}];
+export const RULES = {
+  width: 420,
+  height: 760,
+  bossAt: 150,
+  maxBlades: 12,
+  bladeRadius: 61,
+  bladeHitRadius: 12,
+  clashCooldown: 0.28,
+  lastBladeStun: 0.65,
+  playerInvincible: 0.65,
+};
+export const TIERS = ["#dce6ed", "#7bdf9c", "#69bdff", "#c797ff", "#ffd36c"];
+export type Phase = "playing" | "upgrade" | "paused" | "won" | "lost";
+export interface Blade {
+  id: number;
+  hp: number;
+  maxHp: number;
+  stun: number;
+}
+export interface Fighter {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  angle: number;
+  orbit: number;
+  spin: number;
+  damage: number;
+  tier: number;
+  blades: Blade[];
+  invincible: number;
+  kind: "player" | "grunt" | "runner" | "guard" | "elite" | "boss";
+  attack: number;
+  warn: number;
+}
+export interface Drop {
+  x: number;
+  y: number;
+  xp: number;
+  shards: number;
+}
+export interface Effect {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+export interface Choice {
+  id: string;
+  name: string;
+  desc: string;
+  icon: string;
+}
+const OPTIONS: Choice[] = [
+  { id: "blade", name: "添刃", desc: "刀片容量 +1，立即补满", icon: "✦" },
+  { id: "damage", name: "淬刃", desc: "飞刀伤害 +25%", icon: "刃" },
+  { id: "tough", name: "锻骨", desc: "刀片坚韧 +1，修复刀阵", icon: "盾" },
+  { id: "health", name: "根骨", desc: "生命上限 +25，恢复 40", icon: "心" },
+  { id: "luck", name: "气运", desc: "暴击率 +10%", icon: "运" },
+  { id: "speed", name: "身法", desc: "移速 +12%，恢复 15 生命", icon: "风" },
+  {
+    id: "tier",
+    name: "刀阵进阶",
+    desc: "品质提升，伤害与坚韧增强",
+    icon: "升",
+  },
+  { id: "spin", name: "疾旋", desc: "刀阵旋转速度 +18%", icon: "旋" },
+  {
+    id: "equipment",
+    name: "装备 · 鸿运符",
+    desc: "佩戴护符：暴击率 +15%",
+    icon: "符",
+  },
+];
 export class Game {
- phase:Phase='playing'; previous:Phase='playing';time=0;player:Fighter;enemies:Fighter[]=[];drops:Drop[]=[];effects:Effect[]=[];
- capacity=3;toughness=2;xp=0;xpNeed=7;level=1;shards=0;kills=0;luck=.05;choices:Choice[]=[];bossSpawned=false;bossDefeated=false;equipment=false;
- input={x:0,y:0};spawnClock=0;eliteClock=35;private sequence=0;private seed:number;private pairs=new Map<string,number>();private pendingEquipment=false;
- constructor(seed=Date.now()){this.seed=seed>>>0;this.player=this.fighter('player',210,420);this.player.hp=this.player.maxHp=100;this.player.damage=12;this.player.speed=150;this.player.orbit=61;this.player.spin=2.9;this.fill();}
- random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
- private blade(hp:number):Blade{return {id:++this.sequence,hp,maxHp:hp,stun:0};}
- private fighter(kind:Fighter['kind'],x:number,y:number):Fighter {return {id:++this.sequence,x,y,kind,radius:kind==='boss'?27:15,hp:25,maxHp:25,speed:42,angle:this.random()*Math.PI*2,orbit:45,spin:1.7,damage:9,tier:0,blades:[this.blade(1)],invincible:0,attack:5,warn:0};}
- fill(){while(this.player.blades.length<this.capacity)this.player.blades.push(this.blade(this.toughness));}
- spawn(kind:Fighter['kind']='grunt',x?:number,y?:number){const side=this.random()<.5?18:402;const e=this.fighter(kind,x??side,y??(100+this.random()*610));
- const scale=1+Math.floor(this.time/45)*.15;e.hp=e.maxHp=kind==='boss'?600:kind==='elite'?120:kind==='guard'?65:kind==='runner'?22:28*scale;
- e.speed=kind==='runner'?75:kind==='boss'?32:kind==='guard'?25:40;e.damage=kind==='boss'?18:kind==='elite'?13:9;
- const count=kind==='boss'?8:kind==='elite'?5:kind==='guard'?3:2;e.tier=kind==='boss'?2:kind==='elite'?1:0;e.orbit=kind==='boss'?90:kind==='elite'?65:43;e.spin=kind==='boss'?1.5:1.7;
- e.blades=Array.from({length:count},()=>this.blade(kind==='boss'?3:kind==='elite'?2:1));this.enemies.push(e);return e;}
- positions(f:Fighter){return f.blades.map((b,i)=>({b,x:f.x+Math.cos(f.angle+i*Math.PI*2/f.blades.length)*f.orbit,y:f.y+Math.sin(f.angle+i*Math.PI*2/f.blades.length)*f.orbit}));}
- effect(x:number,y:number,text:string,color='#ffdc8a'){this.effects.push({x,y,text,color,life:.7,maxLife:.7});}
- clash(a:Fighter,ab:Blade,b:Fighter,bb:Blade){if(ab.stun>0||bb.stun>0||!a.blades.includes(ab)||!b.blades.includes(bb))return;
- const key=ab.id+':'+bb.id;if((this.pairs.get(key)??-100)>this.time)return;this.pairs.set(key,this.time+RULES.clashCooldown);
- for(const [f,blade] of [[a,ab],[b,bb]] as [Fighter,Blade][]){blade.hp--;blade.stun=.12;if(blade.hp<=0){if(f.kind==='player'&&f.blades.length===1){blade.hp=1;blade.stun=RULES.lastBladeStun;}else{f.blades=f.blades.filter(z=>z!==blade);this.effect(f.x,f.y,'碎刃',TIERS[f.tier]);}}}
- }
- damage(target:Fighter,amount:number,critical=false){if(target.invincible>0||target.hp<=0)return;target.hp=Math.max(0,target.hp-amount);target.invincible=target.kind==='player'?RULES.playerInvincible:.12;this.effect(target.x,target.y-20,(critical?'暴击 ':'')+Math.round(amount),critical?'#ffe06e':target.kind==='player'?'#ff8a82':'#ffffff');}
- pause(){if(this.phase==='playing'){this.previous=this.phase;this.phase='paused';}else if(this.phase==='paused')this.phase='playing';}
- private levelUp(){if(this.xp<this.xpNeed||this.phase!=='playing')return;this.xp-=this.xpNeed;this.xpNeed=Math.round(this.xpNeed*1.3+2);this.level++;this.offer();}
- offer(equipment=false){this.pendingEquipment=equipment;const pool=OPTIONS.filter(c=>(c.id!=='blade'||this.capacity<RULES.maxBlades)&&(c.id!=='tier'||this.player.tier<4)&&(c.id!=='equipment'||(!this.equipment&&this.level>=3))&&(c.id!=='luck'||this.luck<.6));
- for(let i=pool.length-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}this.choices=pool.slice(0,3);if(equipment&&!this.equipment)this.choices[0]=OPTIONS.find(c=>c.id==='equipment')!;this.phase='upgrade';}
- choose(id:string){if(this.phase!=='upgrade'||!this.choices.some(c=>c.id===id))return false;const p=this.player;
- if(id==='blade'){this.capacity=Math.min(RULES.maxBlades,this.capacity+1);this.fill();}
- if(id==='damage')p.damage*=1.25;
- if(id==='tough'){this.toughness++;for(const b of p.blades)b.hp=b.maxHp=this.toughness;}
- if(id==='health'){p.maxHp+=25;p.hp=Math.min(p.maxHp,p.hp+40);}
- if(id==='luck')this.luck=Math.min(.75,this.luck+.1);
- if(id==='speed'){p.speed=Math.min(240,p.speed*1.12);p.hp=Math.min(p.maxHp,p.hp+15);}
- if(id==='tier'){p.tier=Math.min(4,p.tier+1);this.toughness++;p.damage*=1.15;for(const b of p.blades)b.hp=b.maxHp=this.toughness;}
- if(id==='spin')p.spin=Math.min(6,p.spin*1.18);
- if(id==='equipment'){this.equipment=true;this.luck=Math.min(.75,this.luck+.15);}
- this.pendingEquipment=false;this.choices=[];this.phase='playing';this.effect(p.x,p.y-40,'强化完成');return true;}
- tick(dt:number){if(this.phase!=='playing')return;dt=Math.min(dt,.04);this.time+=dt;const p=this.player;
- for(const [key,expiry] of this.pairs)if(expiry<this.time-1)this.pairs.delete(key);
- this.effects=this.effects.filter(e=>(e.life-=dt)>0);for(const e of this.effects)e.y-=dt*30;
- const length=Math.hypot(this.input.x,this.input.y);if(length>0){p.x+=this.input.x/Math.max(1,length)*p.speed*dt;p.y+=this.input.y/Math.max(1,length)*p.speed*dt;}
- p.x=Math.max(23,Math.min(397,p.x));p.y=Math.max(100,Math.min(725,p.y));
- this.spawnClock-=dt;if(this.spawnClock<=0&&this.enemies.length<20){this.spawnClock=this.bossSpawned?4:Math.max(.9,2.6-this.time/90);this.spawn(this.random()<.25?'runner':this.random()<.2?'guard':'grunt');}
- if(!this.bossSpawned&&this.time>=this.eliteClock){if(this.enemies.length<20)this.spawn('elite');this.eliteClock+=45;}
- if(!this.bossSpawned&&this.time>=RULES.bossAt){this.bossSpawned=true;this.spawn('boss',210,150);this.effect(210,250,'刀阵统领 · 来袭','#ffb6a0');}
- for(const f of [p,...this.enemies]){f.angle+=f.spin*dt;f.invincible=Math.max(0,f.invincible-dt);for(const b of f.blades)b.stun=Math.max(0,b.stun-dt);}
- for(const e of this.enemies){const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;if(e.warn<=0&&d>e.radius+p.radius+5){e.x+=dx/d*e.speed*dt;e.y+=dy/d*e.speed*dt;}
- if(e.kind==='boss'){e.attack-=dt;if(e.attack<=0&&e.warn<=0){e.warn=1.25;e.attack=6;}else if(e.warn>0){e.warn-=dt;if(e.warn<=0&&d<145)this.damage(p,25);}}
- if(d<e.radius+p.radius)this.damage(p,e.damage);
- const pp=this.positions(p),ep=this.positions(e);
- for(const a of pp)for(const b of ep)if(Math.hypot(a.x-b.x,a.y-b.y)<RULES.bladeHitRadius*2){const n=p.blades.length+e.blades.length;this.clash(p,a.b,e,b.b);if(n!==p.blades.length+e.blades.length)this.effect((a.x+b.x)/2,(a.y+b.y)/2,'✧','#fff5bd');}
- for(const a of pp)if(p.blades.includes(a.b)&&a.b.stun<=0&&Math.hypot(a.x-e.x,a.y-e.y)<e.radius+12){const crit=this.random()<this.luck;this.damage(e,p.damage*(crit?2:1),crit);}
- for(const b of ep)if(e.blades.includes(b.b)&&b.b.stun<=0&&Math.hypot(b.x-p.x,b.y-p.y)<p.radius+12)this.damage(p,e.damage);
- }
- const dead=this.enemies.filter(e=>e.hp<=0);for(const e of dead){this.kills++;this.drops.push({x:e.x,y:e.y,xp:e.kind==='boss'?30:e.kind==='elite'?12:3,shards:e.kind==='elite'?6:2});if(e.kind==='elite')this.pendingEquipment=true;if(e.kind==='boss')this.bossDefeated=true;}
- this.enemies=this.enemies.filter(e=>e.hp>0);
- for(const d of this.drops){const distance=Math.hypot(d.x-p.x,d.y-p.y);if(distance<105){const step=Math.min(1,dt*8);d.x+=(p.x-d.x)*step;d.y+=(p.y-d.y)*step;}if(distance<22){this.xp+=d.xp;this.shards+=d.shards;d.xp=0;d.shards=0;}}
- this.drops=this.drops.filter(d=>d.xp>0||d.shards>0);while(this.shards>=3&&p.blades.length<this.capacity){this.shards-=3;p.blades.push(this.blade(this.toughness));this.effect(p.x,p.y,'飞刀 +1','#9becc1');}this.shards=Math.min(this.shards,6);
- if(p.hp<=0){this.phase='lost';return;}if(this.bossDefeated){this.phase='won';return;}if(this.pendingEquipment){this.offer(true);return;}this.levelUp();
- }
+  phase: Phase = "playing";
+  previous: Phase = "playing";
+  time = 0;
+  player: Fighter;
+  enemies: Fighter[] = [];
+  drops: Drop[] = [];
+  effects: Effect[] = [];
+  capacity = 3;
+  toughness = 2;
+  xp = 0;
+  xpNeed = 7;
+  level = 1;
+  shards = 0;
+  kills = 0;
+  luck = 0.05;
+  choices: Choice[] = [];
+  bossSpawned = false;
+  bossDefeated = false;
+  equipment = false;
+  input = { x: 0, y: 0 };
+  spawnClock = 0;
+  eliteClock = 35;
+  private sequence = 0;
+  private seed: number;
+  private pairs = new Map<string, number>();
+  private pendingEquipment = false;
+  constructor(seed = Date.now()) {
+    this.seed = seed >>> 0;
+    this.player = this.fighter("player", 210, 420);
+    this.player.hp = this.player.maxHp = 100;
+    this.player.damage = 12;
+    this.player.speed = 150;
+    this.player.orbit = 61;
+    this.player.spin = 2.9;
+    this.fill();
+    this.spawn("grunt", 330, 420);
+    this.spawnClock = 1.8;
+  }
+  random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+  private blade(hp: number): Blade {
+    return { id: ++this.sequence, hp, maxHp: hp, stun: 0 };
+  }
+  private fighter(kind: Fighter["kind"], x: number, y: number): Fighter {
+    return {
+      id: ++this.sequence,
+      x,
+      y,
+      kind,
+      radius: kind === "boss" ? 27 : 15,
+      hp: 25,
+      maxHp: 25,
+      speed: 42,
+      angle: this.random() * Math.PI * 2,
+      orbit: 45,
+      spin: 1.7,
+      damage: 9,
+      tier: 0,
+      blades: [this.blade(1)],
+      invincible: 0,
+      attack: 5,
+      warn: 0,
+    };
+  }
+  fill() {
+    while (this.player.blades.length < this.capacity)
+      this.player.blades.push(this.blade(this.toughness));
+  }
+  spawn(kind: Fighter["kind"] = "grunt", x?: number, y?: number) {
+    const side = this.random() < 0.5 ? 18 : 402;
+    const e = this.fighter(kind, x ?? side, y ?? 100 + this.random() * 610);
+    const scale = 1 + Math.floor(this.time / 45) * 0.15;
+    e.hp = e.maxHp =
+      kind === "boss"
+        ? 600
+        : kind === "elite"
+          ? 120
+          : kind === "guard"
+            ? 65
+            : kind === "runner"
+              ? 22
+              : 28 * scale;
+    e.speed =
+      kind === "runner"
+        ? 75
+        : kind === "boss"
+          ? 32
+          : kind === "guard"
+            ? 25
+            : 40;
+    e.damage = kind === "boss" ? 18 : kind === "elite" ? 13 : 9;
+    const count =
+      kind === "boss" ? 8 : kind === "elite" ? 5 : kind === "guard" ? 3 : 2;
+    e.tier = kind === "boss" ? 2 : kind === "elite" ? 1 : 0;
+    e.orbit = kind === "boss" ? 90 : kind === "elite" ? 65 : 43;
+    e.spin = kind === "boss" ? 1.5 : 1.7;
+    e.blades = Array.from({ length: count }, () =>
+      this.blade(kind === "boss" ? 3 : kind === "elite" ? 2 : 1),
+    );
+    this.enemies.push(e);
+    return e;
+  }
+  positions(f: Fighter) {
+    return f.blades.map((b, i) => ({
+      b,
+      x:
+        f.x + Math.cos(f.angle + (i * Math.PI * 2) / f.blades.length) * f.orbit,
+      y:
+        f.y + Math.sin(f.angle + (i * Math.PI * 2) / f.blades.length) * f.orbit,
+    }));
+  }
+  effect(x: number, y: number, text: string, color = "#ffdc8a") {
+    this.effects.push({ x, y, text, color, life: 0.7, maxLife: 0.7 });
+  }
+  clash(a: Fighter, ab: Blade, b: Fighter, bb: Blade) {
+    if (
+      ab.stun > 0 ||
+      bb.stun > 0 ||
+      !a.blades.includes(ab) ||
+      !b.blades.includes(bb)
+    )
+      return;
+    const key = ab.id + ":" + bb.id;
+    if ((this.pairs.get(key) ?? -100) > this.time) return;
+    this.pairs.set(key, this.time + RULES.clashCooldown);
+    for (const [f, blade] of [
+      [a, ab],
+      [b, bb],
+    ] as [Fighter, Blade][]) {
+      blade.hp--;
+      blade.stun = 0.12;
+      if (blade.hp <= 0) {
+        if (f.kind === "player" && f.blades.length === 1) {
+          blade.hp = 1;
+          blade.stun = RULES.lastBladeStun;
+        } else {
+          f.blades = f.blades.filter((z) => z !== blade);
+          this.effect(f.x, f.y, "碎刃", TIERS[f.tier]);
+        }
+      }
+    }
+  }
+  damage(target: Fighter, amount: number, critical = false) {
+    if (target.invincible > 0 || target.hp <= 0) return;
+    target.hp = Math.max(0, target.hp - amount);
+    target.invincible =
+      target.kind === "player" ? RULES.playerInvincible : 0.12;
+    this.effect(
+      target.x,
+      target.y - 20,
+      (critical ? "暴击 " : "") + Math.round(amount),
+      critical ? "#ffe06e" : target.kind === "player" ? "#ff8a82" : "#ffffff",
+    );
+  }
+  pause() {
+    if (this.phase === "playing") {
+      this.previous = this.phase;
+      this.phase = "paused";
+    } else if (this.phase === "paused") this.phase = "playing";
+  }
+  private levelUp() {
+    if (this.xp < this.xpNeed || this.phase !== "playing") return;
+    this.xp -= this.xpNeed;
+    this.xpNeed = Math.round(this.xpNeed * 1.3 + 2);
+    this.level++;
+    this.offer();
+  }
+  offer(equipment = false) {
+    this.pendingEquipment = equipment;
+    const pool = OPTIONS.filter(
+      (c) =>
+        (c.id !== "blade" || this.capacity < RULES.maxBlades) &&
+        (c.id !== "tier" || this.player.tier < 4) &&
+        (c.id !== "equipment" || (!this.equipment && this.level >= 3)) &&
+        (c.id !== "luck" || this.luck < 0.6),
+    );
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    this.choices = pool.slice(0, 3);
+    if (equipment && !this.equipment)
+      this.choices[0] = OPTIONS.find((c) => c.id === "equipment")!;
+    this.phase = "upgrade";
+  }
+  choose(id: string) {
+    if (this.phase !== "upgrade" || !this.choices.some((c) => c.id === id))
+      return false;
+    const p = this.player;
+    if (id === "blade") {
+      this.capacity = Math.min(RULES.maxBlades, this.capacity + 1);
+      this.fill();
+    }
+    if (id === "damage") p.damage *= 1.25;
+    if (id === "tough") {
+      this.toughness++;
+      for (const b of p.blades) b.hp = b.maxHp = this.toughness;
+    }
+    if (id === "health") {
+      p.maxHp += 25;
+      p.hp = Math.min(p.maxHp, p.hp + 40);
+    }
+    if (id === "luck") this.luck = Math.min(0.75, this.luck + 0.1);
+    if (id === "speed") {
+      p.speed = Math.min(240, p.speed * 1.12);
+      p.hp = Math.min(p.maxHp, p.hp + 15);
+    }
+    if (id === "tier") {
+      p.tier = Math.min(4, p.tier + 1);
+      this.toughness++;
+      p.damage *= 1.15;
+      for (const b of p.blades) b.hp = b.maxHp = this.toughness;
+    }
+    if (id === "spin") p.spin = Math.min(6, p.spin * 1.18);
+    if (id === "equipment") {
+      this.equipment = true;
+      this.luck = Math.min(0.75, this.luck + 0.15);
+    }
+    this.pendingEquipment = false;
+    this.choices = [];
+    this.phase = "playing";
+    this.effect(p.x, p.y - 40, "强化完成");
+    return true;
+  }
+  tick(dt: number) {
+    if (this.phase !== "playing") return;
+    dt = Math.min(dt, 0.04);
+    this.time += dt;
+    const p = this.player;
+    for (const [key, expiry] of this.pairs)
+      if (expiry < this.time - 1) this.pairs.delete(key);
+    this.effects = this.effects.filter((e) => (e.life -= dt) > 0);
+    for (const e of this.effects) e.y -= dt * 30;
+    const length = Math.hypot(this.input.x, this.input.y);
+    if (length > 0) {
+      p.x += (this.input.x / Math.max(1, length)) * p.speed * dt;
+      p.y += (this.input.y / Math.max(1, length)) * p.speed * dt;
+    }
+    p.x = Math.max(23, Math.min(397, p.x));
+    p.y = Math.max(100, Math.min(725, p.y));
+    this.spawnClock -= dt;
+    if (this.spawnClock <= 0 && this.enemies.length < 20) {
+      this.spawnClock = this.bossSpawned
+        ? 4
+        : Math.max(0.9, 2.6 - this.time / 90);
+      this.spawn(
+        this.random() < 0.25
+          ? "runner"
+          : this.random() < 0.2
+            ? "guard"
+            : "grunt",
+      );
+    }
+    if (!this.bossSpawned && this.time >= this.eliteClock) {
+      if (this.enemies.length < 20) this.spawn("elite");
+      this.eliteClock += 45;
+    }
+    if (!this.bossSpawned && this.time >= RULES.bossAt) {
+      this.bossSpawned = true;
+      this.spawn("boss", 210, 150);
+      this.effect(210, 250, "刀阵统领 · 来袭", "#ffb6a0");
+    }
+    for (const f of [p, ...this.enemies]) {
+      f.angle += f.spin * dt;
+      f.invincible = Math.max(0, f.invincible - dt);
+      for (const b of f.blades) b.stun = Math.max(0, b.stun - dt);
+    }
+    for (const e of this.enemies) {
+      const dx = p.x - e.x,
+        dy = p.y - e.y,
+        d = Math.hypot(dx, dy) || 1;
+      if (e.warn <= 0 && d > e.radius + p.radius + 5) {
+        e.x += (dx / d) * e.speed * dt;
+        e.y += (dy / d) * e.speed * dt;
+      }
+      if (e.kind === "boss") {
+        e.attack -= dt;
+        if (e.attack <= 0 && e.warn <= 0) {
+          e.warn = 1.25;
+          e.attack = 6;
+        } else if (e.warn > 0) {
+          e.warn -= dt;
+          if (e.warn <= 0 && d < 145) this.damage(p, 25);
+        }
+      }
+      if (d < e.radius + p.radius) this.damage(p, e.damage);
+      const pp = this.positions(p),
+        ep = this.positions(e);
+      for (const a of pp)
+        for (const b of ep)
+          if (Math.hypot(a.x - b.x, a.y - b.y) < RULES.bladeHitRadius * 2) {
+            const n = p.blades.length + e.blades.length;
+            this.clash(p, a.b, e, b.b);
+            if (n !== p.blades.length + e.blades.length)
+              this.effect((a.x + b.x) / 2, (a.y + b.y) / 2, "✧", "#fff5bd");
+          }
+      for (const a of pp)
+        if (
+          p.blades.includes(a.b) &&
+          a.b.stun <= 0 &&
+          Math.hypot(a.x - e.x, a.y - e.y) < e.radius + 12
+        ) {
+          const crit = this.random() < this.luck;
+          this.damage(e, p.damage * (crit ? 2 : 1), crit);
+        }
+      for (const b of ep)
+        if (
+          e.blades.includes(b.b) &&
+          b.b.stun <= 0 &&
+          Math.hypot(b.x - p.x, b.y - p.y) < p.radius + 12
+        )
+          this.damage(p, e.damage);
+    }
+    const dead = this.enemies.filter((e) => e.hp <= 0);
+    for (const e of dead) {
+      this.kills++;
+      this.drops.push({
+        x: e.x,
+        y: e.y,
+        xp: e.kind === "boss" ? 30 : e.kind === "elite" ? 12 : 3,
+        shards: e.kind === "elite" ? 6 : 2,
+      });
+      if (e.kind === "elite") this.pendingEquipment = true;
+      if (e.kind === "boss") this.bossDefeated = true;
+    }
+    this.enemies = this.enemies.filter((e) => e.hp > 0);
+    for (const d of this.drops) {
+      const distance = Math.hypot(d.x - p.x, d.y - p.y);
+      if (distance < 105) {
+        const step = Math.min(1, dt * 8);
+        d.x += (p.x - d.x) * step;
+        d.y += (p.y - d.y) * step;
+      }
+      if (distance < 22) {
+        this.xp += d.xp;
+        this.shards += d.shards;
+        d.xp = 0;
+        d.shards = 0;
+      }
+    }
+    this.drops = this.drops.filter((d) => d.xp > 0 || d.shards > 0);
+    while (this.shards >= 3 && p.blades.length < this.capacity) {
+      this.shards -= 3;
+      p.blades.push(this.blade(this.toughness));
+      this.effect(p.x, p.y, "飞刀 +1", "#9becc1");
+    }
+    this.shards = Math.min(this.shards, 6);
+    if (p.hp <= 0) {
+      this.phase = "lost";
+      return;
+    }
+    if (this.bossDefeated) {
+      this.phase = "won";
+      return;
+    }
+    if (this.pendingEquipment) {
+      this.offer(true);
+      return;
+    }
+    this.levelUp();
+  }
 }
