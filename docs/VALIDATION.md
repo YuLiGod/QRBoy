@@ -16,5 +16,5 @@ Web Mobile 与微信小游戏均构建成功（Cocos CLI 成功退出码为 36�
 ## 待完成
 - 微信开发者工具提示登录过期，需管理员扫码登录后导入 `build/wechatgame`。
 - 尚未完成 Android 真机性能与兼容性测试。
-- GitHub HTTPS 终端认证缺失，现有 SSH 身份也未被 GitHub 授权；本地提交已保存，尚未推送。用户正在完成 YuLiGod 本机登录。
+- GitHub 账号 YuLiGod 已认证，main 已推送。认证 helper 仅配置在本仓库 .git/config，未改动全局 Git 或其他仓库。
 - 正式美术、音效、装备扩展与游戏平衡还需后续迭代。
