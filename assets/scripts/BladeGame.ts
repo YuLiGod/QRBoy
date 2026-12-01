@@ -98,11 +98,12 @@ export class BladeGame extends Component {
   }
   private move(e: EventTouch) {
     if (!this.origin || e.getID() !== this.touchId) return;
-    const q = e.getUILocation(),
-      dx = q.x - this.origin.x,
-      dy = this.origin.y - q.y,
-      d = Math.max(35, Math.hypot(dx, dy));
-    this.model.input = { x: dx / d, y: dy / d };
+    if (this.model.phase !== "playing") return;
+    const q = e.getUILocation();
+    const dx = q.x - this.origin.x;
+    const dy = this.origin.y - q.y;
+    this.origin = { x: q.x, y: q.y };
+    this.model.drag(dx, dy);
   }
   private up(e: EventTouch) {
     if (e.getID() !== this.touchId) return;

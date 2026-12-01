@@ -31,12 +31,16 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 canvas.addEventListener("pointermove", (e) => {
   if (pointer !== e.pointerId) return;
-  const rect = canvas.getBoundingClientRect(),
-    dx = e.clientX - rect.left - start.x,
-    dy = e.clientY - rect.top - start.y,
-    d = Math.hypot(dx, dy) || 1;
-  game.input = { x: dx / Math.max(35, d), y: dy / Math.max(35, d) };
-  stick.style.transform = `translate(${dx / Math.max(1, d / 30)}px,${dy / Math.max(1, d / 30)}px)`;
+  const rect = canvas.getBoundingClientRect();
+  const next = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  game.drag(
+    ((next.x - start.x) * 420) / rect.width,
+    ((next.y - start.y) * 760) / rect.height,
+  );
+  start = next;
+  joy.style.left = next.x + "px";
+  joy.style.top = next.y + "px";
+  stick.style.transform = "";
 });
 canvas.addEventListener("pointerup", stop);
 canvas.addEventListener("pointercancel", stop);

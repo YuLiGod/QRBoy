@@ -305,6 +305,25 @@ export class Game {
     this.effect(p.x, p.y - 40, "强化完成");
     return true;
   }
+  // Relative drag has no velocity or target to chase after the finger stops.
+  // Sweep in short segments so a fast swipe cannot skip enemy collision checks.
+  drag(dx: number, dy: number) {
+    if (
+      this.phase !== "playing" ||
+      !Number.isFinite(dx) ||
+      !Number.isFinite(dy)
+    )
+      return;
+    const scale = this.player.speed / 150;
+    const x = Math.max(-RULES.width, Math.min(RULES.width, dx * scale));
+    const y = Math.max(-RULES.height, Math.min(RULES.height, dy * scale));
+    const steps = Math.ceil(Math.hypot(x, y) / 8);
+    for (let i = 0; i < steps && this.phase === "playing"; i++) {
+      this.player.x += x / steps;
+      this.player.y += y / steps;
+      this.tick(0);
+    }
+  }
   tick(dt: number) {
     if (this.phase !== "playing") return;
     dt = Math.min(dt, 0.04);

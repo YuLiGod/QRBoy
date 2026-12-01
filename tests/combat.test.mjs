@@ -95,3 +95,34 @@ test("long deterministic battle remains bounded and free from NaN", () => {
   }
   assert.equal(g.bossSpawned, true);
 });
+
+test("relative drag stops without drift, reverses immediately, and respects boundaries", () => {
+  const g = new Game(12);
+  g.enemies = [];
+  g.spawnClock = 100;
+  const x = g.player.x;
+  g.drag(40, 0);
+  assert.ok(Math.abs(g.player.x - x - 40) < 0.001);
+  const stopped = g.player.x;
+  for (let i = 0; i < 30; i++) g.tick(0.02);
+  assert.equal(g.player.x, stopped);
+  g.drag(-10, 0);
+  assert.ok(Math.abs(g.player.x - stopped + 10) < 0.001);
+  g.drag(5000, 5000);
+  assert.equal(g.player.x, 397);
+  assert.equal(g.player.y, 725);
+  g.pause();
+  g.drag(-100, -100);
+  assert.equal(g.player.x, 397);
+});
+test("fast swipe checks enemies along its path instead of teleporting through them", () => {
+  const g = new Game(13);
+  g.enemies = [];
+  g.spawnClock = 100;
+  g.player.x = 90;
+  const enemy = g.spawn("guard", 210, g.player.y);
+  enemy.blades = [];
+  enemy.speed = 0;
+  g.drag(240, 0);
+  assert.ok(g.player.hp < g.player.maxHp);
+});

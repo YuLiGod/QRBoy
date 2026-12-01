@@ -21,9 +21,16 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
   await page.mouse.move(box.x + 190, box.y + 400);
   await page.mouse.down();
   await page.mouse.move(box.x + 250, box.y + 400);
+  const moved = (await state()).x;
+  expect(moved).toBeGreaterThan(before.x);
   await page.waitForTimeout(350);
+  expect((await state()).x).toBe(moved); // Holding still must not keep walking.
+  await page.mouse.move(box.x + 240, box.y + 400);
+  const reversed = (await state()).x;
+  expect(reversed).toBeLessThan(moved); // Reverse before crossing touch-down origin.
   await page.mouse.up();
-  expect((await state()).x).toBeGreaterThan(before.x);
+  await page.waitForTimeout(200);
+  expect((await state()).x).toBe(reversed);
   await page.getByRole("button", { name: "暂停", exact: true }).click();
   await expect(page.getByText("稍作休整")).toBeVisible();
   await page.getByRole("button", { name: "继续闯关" }).click();

@@ -34,12 +34,22 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
     type: "touchMove",
     touchPoints: [{ x: 275, y: 420 }],
   });
+  await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
+  const moved = (await state()).x;
   await page.waitForTimeout(400);
+  expect((await state()).x).toBe(moved);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 265, y: 420 }],
+  });
+  await expect.poll(async () => (await state()).x).toBeLessThan(moved);
+  const reversed = (await state()).x;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
-  expect((await state()).x).toBeGreaterThan(before.x);
+  await page.waitForTimeout(200);
+  expect((await state()).x).toBe(reversed);
   await page.evaluate(() => {
     const c = window.cc.director
       .getScene()
