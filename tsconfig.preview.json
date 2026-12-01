@@ -9,5 +9,10 @@
     "lib": ["ES2022", "DOM"],
     "skipLibCheck": true
   },
-  "include": ["assets/scripts/core.ts", "preview/*.ts"]
+  "include": [
+    "assets/scripts/core.ts",
+    "assets/scripts/joystick.ts",
+    "assets/scripts/world.ts",
+    "preview/*.ts"
+  ]
 }

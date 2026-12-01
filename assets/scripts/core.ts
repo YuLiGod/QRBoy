@@ -1,7 +1,11 @@
-// Rendering-independent deterministic combat model. Coordinates use a 420 x 760 arena.
+// Rendering-independent world simulation. The 420 x 760 viewport follows the player.
 export const RULES = {
-  width: 420,
-  height: 760,
+  width: 1260,
+  height: 1800,
+  viewWidth: 420,
+  viewHeight: 760,
+  topHUD: 83,
+  bottomHUD: 723,
   bossAt: 150,
   maxBlades: 12,
   bladeRadius: 61,
@@ -108,14 +112,15 @@ export class Game {
   private pendingEquipment = false;
   constructor(seed = Date.now()) {
     this.seed = seed >>> 0;
-    this.player = this.fighter("player", 210, 420);
+    this.player = this.fighter("player", RULES.width / 2, RULES.height / 2);
     this.player.hp = this.player.maxHp = 100;
     this.player.damage = 12;
     this.player.speed = RULES.playerBaseSpeed;
     this.player.orbit = 61;
     this.player.spin = 2.9;
     this.fill();
-    this.spawn("grunt", 330, 420);
+    this.spawn("grunt", this.player.x + 120, this.player.y);
+    for (let i = 0; i < 6; i++) this.spawn(i % 3 === 0 ? "guard" : "grunt");
     this.spawnClock = 1.8;
   }
   random() {
@@ -151,8 +156,28 @@ export class Game {
       this.player.blades.push(this.blade(this.toughness));
   }
   spawn(kind: Fighter["kind"] = "grunt", x?: number, y?: number) {
-    const side = this.random() < 0.5 ? 18 : 402;
-    const e = this.fighter(kind, x ?? side, y ?? 100 + this.random() * 610);
+    const angle = this.random() * Math.PI * 2;
+    const distance = kind === "boss" ? 260 : 260 + this.random() * 210;
+    const e = this.fighter(
+      kind,
+      x ??
+        Math.max(
+          50,
+          Math.min(
+            RULES.width - 50,
+            this.player.x + Math.cos(angle) * distance,
+          ),
+        ),
+      y ??
+        Math.max(
+          50,
+          Math.min(
+            RULES.height - 50,
+            this.player.y + Math.sin(angle) * distance,
+          ),
+        ),
+    );
+
     const scale = 1 + Math.floor(this.time / 45) * 0.15;
     e.hp = e.maxHp =
       kind === "boss"
@@ -186,9 +211,44 @@ export class Game {
       Math.hypot(e.x - this.player.x, e.y - this.player.y) <
       e.radius + this.player.radius + 1
     )
-      e.x = this.player.x < RULES.width / 2 ? 402 : 18;
+      e.x = Math.max(
+        50,
+        Math.min(
+          RULES.width - 50,
+          this.player.x +
+            (this.player.x < RULES.width / 2 ? 1 : -1) *
+              (e.radius + this.player.radius + 40),
+        ),
+      );
     this.enemies.push(e);
     return e;
+  }
+  get camera() {
+    return {
+      x: Math.max(
+        0,
+        Math.min(
+          RULES.width - RULES.viewWidth,
+          this.player.x - RULES.viewWidth / 2,
+        ),
+      ),
+      y: Math.max(
+        -RULES.topHUD,
+        Math.min(
+          RULES.height - RULES.bottomHUD,
+          this.player.y - (RULES.topHUD + RULES.bottomHUD) / 2,
+        ),
+      ),
+    };
+  }
+  visible(x: number, y: number, margin = 120) {
+    const camera = this.camera;
+    return (
+      x >= camera.x - margin &&
+      x <= camera.x + RULES.viewWidth + margin &&
+      y >= camera.y + RULES.topHUD - margin &&
+      y <= camera.y + RULES.bottomHUD + margin
+    );
   }
   positions(f: Fighter) {
     return f.blades.map((b, i) => ({
@@ -348,9 +408,9 @@ export class Game {
         }
       };
       if (dx < 0) consider((23 - p.x) / dx, 1, 0);
-      if (dx > 0) consider((397 - p.x) / dx, -1, 0);
-      if (dy < 0) consider((100 - p.y) / dy, 0, 1);
-      if (dy > 0) consider((725 - p.y) / dy, 0, -1);
+      if (dx > 0) consider((RULES.width - 23 - p.x) / dx, -1, 0);
+      if (dy < 0) consider((30 - p.y) / dy, 0, 1);
+      if (dy > 0) consider((RULES.height - 30 - p.y) / dy, 0, -1);
       for (const e of this.enemies) {
         if (e.hp <= 0) continue;
         const rx = p.x - e.x,
@@ -394,9 +454,15 @@ export class Game {
         (this.input.y / Math.max(1, length)) * p.speed * dt,
       );
     }
-    p.x = Math.max(23, Math.min(397, p.x));
-    p.y = Math.max(100, Math.min(725, p.y));
+    p.x = Math.max(23, Math.min(RULES.width - 23, p.x));
+    p.y = Math.max(30, Math.min(RULES.height - 30, p.y));
     this.spawnClock -= dt;
+    if (this.spawnClock <= 0 && this.enemies.length >= 20) {
+      const far = this.enemies.find(
+        (e) => e.kind !== "boss" && Math.hypot(e.x - p.x, e.y - p.y) > 650,
+      );
+      if (far) this.enemies = this.enemies.filter((e) => e !== far);
+    }
     if (this.spawnClock <= 0 && this.enemies.length < 20) {
       this.spawnClock = this.bossSpawned
         ? 4
@@ -415,8 +481,8 @@ export class Game {
     }
     if (!this.bossSpawned && this.time >= RULES.bossAt) {
       this.bossSpawned = true;
-      this.spawn("boss", 210, 150);
-      this.effect(210, 250, "刀阵统领 · 来袭", "#ffb6a0");
+      this.spawn("boss");
+      this.effect(p.x, p.y - 90, "刀阵统领 · 来袭", "#ffb6a0");
     }
     for (const f of [p, ...this.enemies]) {
       f.angle += f.spin * dt;
@@ -427,7 +493,7 @@ export class Game {
       const dx = p.x - e.x,
         dy = p.y - e.y,
         d = Math.hypot(dx, dy) || 1;
-      if (e.warn <= 0 && d > e.radius + p.radius + 5) {
+      if (e.warn <= 0 && d < 650 && d > e.radius + p.radius + 5) {
         e.x += (dx / d) * e.speed * dt;
         e.y += (dy / d) * e.speed * dt;
       }

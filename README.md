@@ -10,7 +10,7 @@ npm run build:preview
 npm run preview
 ```
 
-打开 http://localhost:4173 。相对拖动移动：手指动角色动，停手即停、反向即转；电脑也可使用 WASD / 方向键。飞刀自动攻击，击败敌人收集碎片与经验，升级三选一；150 秒出现 Boss。右上角暂停，切换窗口自动暂停。
+打开 http://localhost:4173 。小型浮动轮盘移动：轻推慢走，推住保持移动，松手即停；电脑也可使用 WASD / 方向键。飞刀自动攻击，击败敌人收集碎片与经验，升级三选一；150 秒出现 Boss。右上角暂停，切换窗口自动暂停。
 
 ## 当前实现
 
@@ -21,6 +21,7 @@ npm run preview
 - 根骨、气运、身法、刀阵进阶、疾旋、添刃与护符选择。
 - 基础移动速度略降；玩家与怪物实体互挡，可沿身体边缘绕行，快速拖动不穿身。
 - 小怪、疾行怪、重甲怪、精英、Boss 与范围攻击预警。
+- 1260×1800 探索地图、跟随镜头、地标和小地图；附近刷怪并主动追击，减少找怪时间。
 - 胜负结算、重开、浏览器本地击杀纪录。
 
 美术为程序绘制占位，非最终角色；头像位于 assets/branding。
@@ -30,6 +31,7 @@ npm run preview
 - assets/scripts/core.ts：无引擎依赖的战斗模型。
 - assets/scripts/BladeGame.ts：Cocos 场景组件。
 - preview/paint.ts、preview.ts：浏览器原型画面与操作。
+- assets/scripts/joystick.ts、world.ts：浮动轮盘与地图显示配置。
 - tests：碰刀、保底刀、补刀、升级、Boss 与长局稳定性测试。
 
 Cocos 编辑器固定 3.8.8，已安装至 /Applications/CocosCreator-3.8.8。已构建 Web Mobile 与微信小游戏，微信包约 1.8MB。微信构建与真机步骤见 docs/WECHAT.md。

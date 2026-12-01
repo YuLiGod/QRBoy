@@ -1,8 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Game } from "../dist/assets/scripts/core.js";
+import { Game, RULES } from "../dist/assets/scripts/core.js";
+function makeGame(seed) {
+  const game = new Game(seed);
+  game.player.x = 210;
+  game.player.y = 420;
+  game.enemies = [];
+  game.spawnClock = 100;
+  return game;
+}
 test("three weak blades trade for one blade with three toughness", () => {
-  const g = new Game(1),
+  const g = makeGame(1),
     p = g.player,
     e = g.spawn("grunt", 100, 100);
   g.toughness = 3;
@@ -18,7 +26,7 @@ test("three weak blades trade for one blade with three toughness", () => {
   assert.equal(p.blades.length, 2);
 });
 test("last blade survives but cannot block during stun; player can die", () => {
-  const g = new Game(2);
+  const g = makeGame(2);
   g.player.blades = g.player.blades.slice(0, 1);
   g.player.blades[0].hp = 1;
   const e = g.spawn("grunt");
@@ -31,7 +39,7 @@ test("last blade survives but cannot block during stun; player can die", () => {
   assert.equal(g.phase, "lost");
 });
 test("collecting shards restores blades and inherits upgraded toughness", () => {
-  const g = new Game(3);
+  const g = makeGame(3);
   g.player.blades.length = 1;
   g.toughness = 4;
   g.drops = [{ x: g.player.x, y: g.player.y, xp: 0, shards: 6 }];
@@ -40,7 +48,7 @@ test("collecting shards restores blades and inherits upgraded toughness", () => 
   assert.equal(g.player.blades[2].hp, 4);
 });
 test("pause and upgrade freeze battle; legal choice resumes", () => {
-  const g = new Game(4);
+  const g = makeGame(4);
   g.pause();
   g.tick(1);
   assert.equal(g.time, 0);
@@ -53,7 +61,7 @@ test("pause and upgrade freeze battle; legal choice resumes", () => {
   assert.equal(g.phase, "playing");
 });
 test("boss spawns once and death wins the stage", () => {
-  const g = new Game(5);
+  const g = makeGame(5);
   g.time = 149.99;
   g.tick(0.02);
   assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
@@ -62,7 +70,7 @@ test("boss spawns once and death wins the stage", () => {
   assert.equal(g.phase, "won");
 });
 test("same contact cannot drain blade multiple times in one collision", () => {
-  const g = new Game(6),
+  const g = makeGame(6),
     e = g.spawn("elite");
   const a = g.player.blades[0],
     b = e.blades[0];
@@ -74,7 +82,7 @@ test("same contact cannot drain blade multiple times in one collision", () => {
   assert.equal(b.hp, 4);
 });
 test("quality upgrade repairs and changes all present and future blades", () => {
-  const g = new Game(7);
+  const g = makeGame(7);
   g.choices = [{ id: "tier" }];
   g.phase = "upgrade";
   g.choose("tier");
@@ -83,7 +91,7 @@ test("quality upgrade repairs and changes all present and future blades", () => 
   assert.ok(g.player.blades.every((b) => b.hp === 3));
 });
 test("long deterministic battle remains bounded and free from NaN", () => {
-  const g = new Game(9);
+  const g = makeGame(9);
   g.player.hp = g.player.maxHp = 1e8;
   for (let i = 0; i < 12000; i++) {
     if (g.phase === "upgrade") g.choose(g.choices[0].id);
@@ -97,7 +105,7 @@ test("long deterministic battle remains bounded and free from NaN", () => {
 });
 
 test("relative drag stops without drift, reverses immediately, and respects boundaries", () => {
-  const g = new Game(12);
+  const g = makeGame(12);
   g.enemies = [];
   g.spawnClock = 100;
   const x = g.player.x;
@@ -109,15 +117,15 @@ test("relative drag stops without drift, reverses immediately, and respects boun
   g.drag(-10, 0);
   assert.ok(Math.abs(g.player.x - stopped + 8.8) < 0.001);
   g.drag(5000, 5000);
-  assert.ok(Math.abs(g.player.x - 397) < 0.002);
-  assert.ok(Math.abs(g.player.y - 725) < 0.002);
+  assert.ok(Math.abs(g.player.x - (RULES.width - 23)) < 0.002);
+  assert.ok(Math.abs(g.player.y - (RULES.height - 30)) < 0.002);
   const edge = g.player.x;
   g.pause();
   g.drag(-100, -100);
   assert.equal(g.player.x, edge);
 });
 test("fast swipe checks enemies along its path instead of teleporting through them", () => {
-  const g = new Game(13);
+  const g = makeGame(13);
   g.enemies = [];
   g.spawnClock = 100;
   g.player.x = 90;
@@ -129,7 +137,7 @@ test("fast swipe checks enemies along its path instead of teleporting through th
 });
 
 test("solid monster body blocks fast drags, permits sliding, and uses boss radius", () => {
-  const g = new Game(20);
+  const g = makeGame(20);
   g.enemies = [];
   g.spawnClock = 100;
   g.player.x = 90;
@@ -156,7 +164,7 @@ test("solid monster body blocks fast drags, permits sliding, and uses boss radiu
   assert.ok(g.player.x <= 210 - 42 + 0.001);
 });
 test("walls and multiple bodies remain solid through repeated diagonal drags", () => {
-  const g = new Game(21);
+  const g = makeGame(21);
   g.enemies = [];
   g.spawnClock = 100;
   g.player.x = 80;
@@ -174,8 +182,12 @@ test("walls and multiple bodies remain solid through repeated diagonal drags", (
   }
   for (let i = 0; i < 1000; i++) {
     g.drag((g.random() - 0.5) * 140, (g.random() - 0.5) * 140);
-    assert.ok(g.player.x >= 23 - 0.001 && g.player.x <= 397 + 0.001);
-    assert.ok(g.player.y >= 100 - 0.001 && g.player.y <= 725 + 0.001);
+    assert.ok(
+      g.player.x >= 23 - 0.001 && g.player.x <= RULES.width - 23 + 0.001,
+    );
+    assert.ok(
+      g.player.y >= 30 - 0.001 && g.player.y <= RULES.height - 30 + 0.001,
+    );
     for (const e of g.enemies)
       assert.ok(
         Math.hypot(g.player.x - e.x, g.player.y - e.y) >=
@@ -184,7 +196,7 @@ test("walls and multiple bodies remain solid through repeated diagonal drags", (
   }
 });
 test("enemies cannot spawn inside the player and dead enemies do not block", () => {
-  const g = new Game(22);
+  const g = makeGame(22);
   g.enemies = [];
   const e = g.spawn("grunt", g.player.x, g.player.y);
   assert.ok(
@@ -196,4 +208,64 @@ test("enemies cannot spawn inside the player and dead enemies do not block", () 
   dead.hp = 0;
   g.drag(160, 0);
   assert.ok(g.player.x > 200);
+});
+
+test("world exceeds the viewport and camera follows without exposing out-of-world space", () => {
+  const g = new Game(30);
+  assert.ok(RULES.width > RULES.viewWidth * 2);
+  assert.ok(RULES.height > RULES.viewHeight * 2);
+  const start = g.camera;
+  g.enemies = [];
+  g.drag(150, 0);
+  assert.ok(g.camera.x > start.x);
+  g.player.x = 23;
+  g.player.y = 30;
+  assert.equal(g.camera.x, 0);
+  assert.equal(g.camera.y, -RULES.topHUD);
+  g.player.x = RULES.width - 23;
+  g.player.y = RULES.height - 30;
+  assert.equal(g.camera.x, RULES.width - RULES.viewWidth);
+  assert.equal(g.camera.y, RULES.height - RULES.bottomHUD);
+});
+test("off-screen monsters stay nearby and approach the player; boss is nearby too", () => {
+  const g = new Game(31);
+  g.player.hp = 1e6;
+  assert.ok(g.enemies.some((e) => !g.visible(e.x, e.y, 0)));
+  for (let i = 0; i < 100; i++) {
+    const e = g.spawn();
+    assert.ok(Math.hypot(e.x - g.player.x, e.y - g.player.y) <= 471);
+  }
+  const e = g.enemies.find(
+    (e) => Math.hypot(e.x - g.player.x, e.y - g.player.y) > 200,
+  );
+  const before = Math.hypot(e.x - g.player.x, e.y - g.player.y);
+  g.tick(0.04);
+  assert.ok(Math.hypot(e.x - g.player.x, e.y - g.player.y) < before);
+  const boss = g.spawn("boss");
+  assert.ok(Math.hypot(boss.x - g.player.x, boss.y - g.player.y) <= 261);
+});
+
+test("corner spawns stay nearby without overlapping the player", () => {
+  const g = new Game(32);
+  g.enemies = [];
+  g.player.x = 23;
+  g.player.y = 30;
+  for (let i = 0; i < 100; i++) {
+    const e = g.spawn(i % 5 === 0 ? "boss" : "grunt");
+    const d = Math.hypot(e.x - g.player.x, e.y - g.player.y);
+    assert.ok(d >= e.radius + g.player.radius);
+    assert.ok(d <= 471);
+  }
+});
+
+test("distant idle enemies do not exhaust the nearby spawn slots", () => {
+  const g = new Game(33);
+  g.enemies = [];
+  for (let i = 0; i < 20; i++) g.spawn("grunt", 50, 50);
+  g.spawnClock = 0;
+  g.tick(0.02);
+  assert.equal(g.enemies.length, 20);
+  assert.ok(
+    g.enemies.some((e) => Math.hypot(e.x - g.player.x, e.y - g.player.y) < 471),
+  );
 });

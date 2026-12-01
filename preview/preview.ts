@@ -1,4 +1,5 @@
 import { Game } from "../assets/scripts/core.js";
+import { FloatingJoystick } from "../assets/scripts/joystick.js";
 import { paint } from "./paint.js";
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!,
   ctx = canvas.getContext("2d")!;
@@ -6,45 +7,56 @@ export let game = new Game();
 let last = performance.now(),
   shown = "",
   pointer: number | null = null,
-  start = { x: 0, y: 0 },
   releaseAt = 0;
+const joystick = new FloatingJoystick();
 const keys = new Set<string>();
 const el = (id: string) => document.getElementById(id)!;
 const joy = el("joy"),
   stick = el("stick");
 function stop() {
   pointer = null;
+  joystick.end();
   game.input = { x: 0, y: 0 };
   keys.clear();
   joy.classList.add("hidden");
 }
+function drawJoystick() {
+  const rect = canvas.getBoundingClientRect();
+  const scale = rect.width / 420;
+  joy.style.width = joy.style.height = 48 * scale + "px";
+  joy.style.left = joystick.x * scale + "px";
+  joy.style.top = (joystick.y * rect.height) / 760 + "px";
+  stick.style.width = stick.style.height = 16 * scale + "px";
+  stick.style.left = stick.style.top = 15 * scale + "px";
+  stick.style.transform = `translate(${joystick.offsetX * scale}px,${joystick.offsetY * scale}px)`;
+}
 canvas.addEventListener("pointerdown", (e) => {
   if (game.phase !== "playing" || pointer !== null) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) * 420) / rect.width;
+  const y = ((e.clientY - rect.top) * 760) / rect.height;
+  if (y < 90 || y > 723 || (x > 318 && y < 224)) return;
   pointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
-  const rect = canvas.getBoundingClientRect();
-  start = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  joy.style.left = start.x + "px";
-  joy.style.top = start.y + "px";
-  stick.style.transform = "";
+  joystick.begin(x, y);
+  game.input = { x: 0, y: 0 };
+  drawJoystick();
   joy.classList.remove("hidden");
 });
 canvas.addEventListener("pointermove", (e) => {
   if (pointer !== e.pointerId) return;
   const rect = canvas.getBoundingClientRect();
-  const next = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  game.drag(
-    ((next.x - start.x) * 420) / rect.width,
-    ((next.y - start.y) * 760) / rect.height,
+  game.input = joystick.move(
+    ((e.clientX - rect.left) * 420) / rect.width,
+    ((e.clientY - rect.top) * 760) / rect.height,
   );
-  start = next;
-  joy.style.left = next.x + "px";
-  joy.style.top = next.y + "px";
-  stick.style.transform = "";
+  drawJoystick();
 });
-canvas.addEventListener("pointerup", stop);
-canvas.addEventListener("pointercancel", stop);
-canvas.addEventListener("lostpointercapture", stop);
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  canvas.addEventListener(type, (e) => {
+    if ((e as PointerEvent).pointerId === pointer) stop();
+  });
+}
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key))
     e.preventDefault();

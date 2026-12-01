@@ -18,7 +18,9 @@ import {
   game,
   Game as EngineGame,
 } from "cc";
-import { Game, TIERS, Fighter } from "./core";
+import { Game, TIERS, Fighter, RULES } from "./core";
+import { FloatingJoystick } from "./joystick";
+import { LANDMARKS, MINIMAP } from "./world";
 const { ccclass } = _decorator;
 @ccclass("BladeGame")
 export class BladeGame extends Component {
@@ -26,8 +28,9 @@ export class BladeGame extends Component {
   private ink!: Graphics;
   private hud!: Label;
   private overlay!: Node;
+  private landmarkLabels: Label[] = [];
   private lastPhase = "";
-  private origin: { x: number; y: number } | null = null;
+  private joystick = new FloatingJoystick();
   private touchId: number | null = null;
   private unfreezeAt = 0;
   onLoad() {
@@ -38,7 +41,20 @@ export class BladeGame extends Component {
     this.node.addChild(draw);
     draw.addComponent(UITransform).setContentSize(420, 760);
     this.ink = draw.addComponent(Graphics);
+    this.landmarkLabels = LANDMARKS.map((mark) => {
+      const label = this.label(this.node, mark.name, 0, 0, 13);
+      label.color = new Color(157, 189, 160, 115);
+      return label;
+    });
     this.hud = this.label(this.node, "", 0, 333, 15);
+    const legend = this.label(
+      this.node,
+      "绿点 · 自己     红点 · 怪物     金点 · 首领",
+      0,
+      -361,
+      10,
+    );
+    legend.color = new Color(155, 185, 170, 170);
     this.overlay = new Node("Choices");
     this.overlay.layer = Layers.Enum.UI_2D;
     this.node.addChild(this.overlay);
@@ -64,7 +80,7 @@ export class BladeGame extends Component {
     return l;
   }
   private hide() {
-    this.origin = null;
+    this.joystick.end();
     this.touchId = null;
     this.model.input = { x: 0, y: 0 };
     if (this.model.phase === "playing") this.model.pause();
@@ -92,23 +108,22 @@ export class BladeGame extends Component {
       this.model.pause();
       return;
     }
-    if (this.touchId !== null) return;
+    if (this.touchId !== null || y < 90 || y > 723 || (x > 318 && y < 224))
+      return;
     this.touchId = e.getID();
-    this.origin = { x: q.x, y: q.y };
+    this.joystick.begin(x, y);
+    this.model.input = { x: 0, y: 0 };
   }
   private move(e: EventTouch) {
-    if (!this.origin || e.getID() !== this.touchId) return;
+    if (!this.joystick.active || e.getID() !== this.touchId) return;
     if (this.model.phase !== "playing") return;
     const q = e.getUILocation();
-    const dx = q.x - this.origin.x;
-    const dy = this.origin.y - q.y;
-    this.origin = { x: q.x, y: q.y };
-    this.model.drag(dx, dy);
+    this.model.input = this.joystick.move(q.x, 760 - q.y);
   }
   private up(e: EventTouch) {
     if (e.getID() !== this.touchId) return;
     this.touchId = null;
-    this.origin = null;
+    this.joystick.end();
     this.model.input = { x: 0, y: 0 };
   }
   update(dt: number) {
@@ -120,6 +135,7 @@ export class BladeGame extends Component {
       p = g.player,
       k = this.ink;
     k.clear();
+    const camera = g.camera;
     const color = (s: string) => new Color(s);
     const disc = (x: number, y: number, r: number, c: string) => {
       k.fillColor = color(c);
@@ -131,12 +147,54 @@ export class BladeGame extends Component {
     k.fill();
     k.strokeColor = color("#284b48");
     k.lineWidth = 1;
-    for (let y = 90; y < 720; y += 45) {
-      k.moveTo(-210, 380 - y);
-      k.lineTo(210, 380 - y);
+    for (
+      let y = Math.floor((camera.y + 83) / 64) * 64;
+      y < camera.y + 723;
+      y += 64
+    ) {
+      k.moveTo(-210, 380 - (y - camera.y));
+      k.lineTo(210, 380 - (y - camera.y));
       k.stroke();
     }
-    for (const d of g.drops) disc(d.x, d.y, 4, "#8edfc6");
+    for (let x = Math.floor(camera.x / 64) * 64; x < camera.x + 420; x += 64) {
+      k.moveTo(x - camera.x - 210, 297);
+      k.lineTo(x - camera.x - 210, -343);
+      k.stroke();
+    }
+    k.lineWidth = 3;
+    k.strokeColor = new Color(137, 175, 138, 130);
+    k.rect(
+      -camera.x - 210,
+      380 + camera.y - RULES.height,
+      RULES.width,
+      RULES.height,
+    );
+    k.stroke();
+    k.lineWidth = 1;
+    LANDMARKS.forEach((mark, i) => {
+      const sx = mark.x - camera.x,
+        sy = mark.y - camera.y;
+      if (g.visible(mark.x, mark.y)) {
+        k.fillColor = new Color(99, 135, 110, 30);
+        k.ellipse(sx - 210, 380 - sy, 75, 43);
+        k.fill();
+        for (let n = 0; n < 7; n++) {
+          const angle = n * 2.4;
+          disc(
+            sx + Math.cos(angle) * 52,
+            sy + Math.sin(angle) * 36,
+            7 + (n % 3) * 3,
+            n % 2 ? "#345c4d" : "#436351",
+          );
+        }
+      }
+      this.landmarkLabels[i].node.active =
+        g.phase === "playing" && sx > 40 && sx < 310 && sy > 135 && sy < 680;
+      this.landmarkLabels[i].node.setPosition(sx - 210, 380 - sy - 48);
+    });
+    for (const d of g.drops)
+      if (g.visible(d.x, d.y, 10))
+        disc(d.x - camera.x, d.y - camera.y, 4, "#8edfc6");
     const fighter = (f: Fighter) => {
       if (f.warn > 0) {
         k.fillColor = new Color(244, 108, 100, 55);
@@ -186,8 +244,42 @@ export class BladeGame extends Component {
         }
       }
     };
-    for (const e of g.enemies) fighter(e);
-    fighter(p);
+    for (const e of g.enemies)
+      if (g.visible(e.x, e.y))
+        fighter({ ...e, x: e.x - camera.x, y: e.y - camera.y });
+    fighter({ ...p, x: p.x - camera.x, y: p.y - camera.y });
+    k.fillColor = color("#0b242a");
+    k.rect(-210, 297, 420, 83);
+    k.fill();
+    k.rect(-210, -380, 420, 37);
+    k.fill();
+    // Mini-map uses world coordinates; the outlined box is the current view.
+    const map = MINIMAP,
+      mx = map.x - 210,
+      my = 380 - map.y;
+    k.fillColor = new Color(6, 25, 29, 220);
+    k.rect(mx - 5, my - map.height - 5, map.width + 10, map.height + 10);
+    k.fill();
+    k.fillColor = color("#25463f");
+    k.rect(mx, my - map.height, map.width, map.height);
+    k.fill();
+    const rx = map.width / RULES.width,
+      ry = map.height / RULES.height;
+    k.strokeColor = new Color(183, 210, 187, 115);
+    k.lineWidth = 1;
+    k.rect(mx + camera.x * rx, my - (camera.y + 723) * ry, 420 * rx, 640 * ry);
+    k.stroke();
+    const mark = (x: number, y: number, r: number, c: string) =>
+      disc(map.x + x * rx, map.y + y * ry, r, c);
+    for (const spot of LANDMARKS) mark(spot.x, spot.y, 1.5, "#5e8a70");
+    for (const enemy of g.enemies)
+      mark(
+        enemy.x,
+        enemy.y,
+        enemy.kind === "boss" ? 3 : 1.8,
+        enemy.kind === "boss" ? "#ffda78" : "#e6897e",
+      );
+    mark(p.x, p.y, 3, "#b1f5d0");
     const remain = Math.max(0, Math.ceil(150 - g.time));
     this.hud.string = `千刃小侠  ·  竹影试炼      ${g.bossSpawned ? "首领来袭" : Math.floor(remain / 60) + ":" + String(remain % 60).padStart(2, "0")}  Ⅱ\n生命 ${Math.ceil(p.hp)}/${p.maxHp}   境界 ${g.level}   飞刀 ${p.blades.length}/${g.capacity}   坚韧 ${g.toughness}`;
     k.fillColor = color("#35564d");
@@ -199,7 +291,7 @@ export class BladeGame extends Component {
     if (g.phase !== this.lastPhase) {
       this.lastPhase = g.phase;
       this.overlay.removeAllChildren();
-      this.origin = null;
+      this.joystick.end();
       this.touchId = null;
       g.input = { x: 0, y: 0 };
       this.unfreezeAt = Date.now() + 300;
@@ -219,6 +311,25 @@ export class BladeGame extends Component {
           0,
           24,
         );
+    }
+    if (g.phase === "playing" && this.joystick.active) {
+      const j = this.joystick;
+      const x = j.x - 210,
+        y = 380 - j.y;
+      k.lineWidth = 1;
+      k.fillColor = new Color(180, 218, 204, 18);
+      k.strokeColor = new Color(206, 232, 216, 95);
+      k.circle(x, y, j.radius + 1);
+      k.fill();
+      k.circle(x, y, j.radius + 1);
+      k.stroke();
+      k.strokeColor = new Color(206, 232, 216, 45);
+      k.moveTo(x, y);
+      k.lineTo(x + j.offsetX, y - j.offsetY);
+      k.stroke();
+      k.fillColor = new Color(210, 235, 219, 125);
+      k.circle(x + j.offsetX, y - j.offsetY, 8);
+      k.fill();
     }
     if (g.phase !== "playing") {
       k.fillColor = new Color(5, 22, 28, 235);

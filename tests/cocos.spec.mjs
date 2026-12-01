@@ -36,20 +36,29 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   });
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
   const moved = (await state()).x;
-  await page.waitForTimeout(400);
-  expect((await state()).x).toBe(moved);
+  await page.waitForTimeout(200);
+  expect((await state()).x).toBeGreaterThan(moved);
+  const turning = (await state()).x;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 265, y: 420 }],
+    touchPoints: [{ x: 230, y: 420 }],
   });
-  await expect.poll(async () => (await state()).x).toBeLessThan(moved);
-  const reversed = (await state()).x;
+  await expect.poll(async () => (await state()).x).toBeLessThan(turning);
   await client.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
+  // Wait for Cocos to consume the touch-end event before measuring stop position.
+  await page.waitForFunction(
+    () =>
+      window.cc.director
+        .getScene()
+        .getChildByName("Canvas")
+        .getComponent("BladeGame").model.input.x === 0,
+  );
+  const stopped = (await state()).x;
   await page.waitForTimeout(200);
-  expect((await state()).x).toBe(reversed);
+  expect((await state()).x).toBe(stopped);
   await page.evaluate(() => {
     const c = window.cc.director
       .getScene()

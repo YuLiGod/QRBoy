@@ -1,4 +1,5 @@
 import { Game, Fighter, TIERS, RULES } from "../assets/scripts/core.js";
+import { LANDMARKS, MINIMAP } from "../assets/scripts/world.js";
 export function paint(c: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   c.clearRect(0, 0, 420, 760);
@@ -7,31 +8,58 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   bg.addColorStop(1, "#0b242a");
   c.fillStyle = bg;
   c.fillRect(0, 0, 420, 760);
-  c.strokeStyle = "#ffffff06";
+  const camera = g.camera;
+  c.save();
+  c.beginPath();
+  c.rect(0, 83, 420, 640);
+  c.clip();
+  c.translate(-camera.x, -camera.y);
+  c.strokeStyle = "#ffffff0a";
   c.lineWidth = 1;
-  for (let x = -760; x < 500; x += 48) {
+  for (let x = Math.floor(camera.x / 64) * 64; x < camera.x + 420; x += 64) {
     c.beginPath();
-    c.moveTo(x, 0);
-    c.lineTo(x + 760, 760);
+    c.moveTo(x, camera.y + 83);
+    c.lineTo(x, camera.y + 723);
     c.stroke();
   }
-  for (let y = 0; y < 760; y += 48) {
+  for (
+    let y = Math.floor((camera.y + 83) / 64) * 64;
+    y < camera.y + 723;
+    y += 64
+  ) {
     c.beginPath();
-    c.moveTo(0, y);
-    c.lineTo(420, y);
+    c.moveTo(camera.x, y);
+    c.lineTo(camera.x + 420, y);
     c.stroke();
   }
-  for (const [x, y, r] of [
-    [45, 190, 22],
-    [372, 340, 32],
-    [60, 620, 28],
-    [345, 680, 19],
-  ]) {
-    c.fillStyle = "#68847716";
-    c.beginPath();
-    c.ellipse(x, y, r, r * 0.45, -0.2, 0, Math.PI * 2);
-    c.fill();
-  }
+  c.strokeStyle = "#89af8a80";
+  c.lineWidth = 3;
+  c.strokeRect(0, 0, RULES.width, RULES.height);
+  c.lineWidth = 1;
+  for (const spot of LANDMARKS)
+    if (g.visible(spot.x, spot.y)) {
+      c.fillStyle = "#64876922";
+      c.beginPath();
+      c.ellipse(spot.x, spot.y, 75, 43, 0, 0, Math.PI * 2);
+      c.fill();
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4;
+        c.fillStyle = i % 2 ? "#345c4d" : "#436351";
+        c.beginPath();
+        c.arc(
+          spot.x + Math.cos(a) * 52,
+          spot.y + Math.sin(a) * 36,
+          7 + (i % 3) * 3,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      c.fillStyle = "#9bb49d88";
+      c.font = "13px serif";
+      c.textAlign = "center";
+      c.fillText(spot.name, spot.x, spot.y + 52);
+    }
   c.save();
   c.translate(p.x, p.y);
   c.strokeStyle = "#d8e6cf12";
@@ -155,7 +183,7 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       c.restore();
     }
   }
-  for (const e of g.enemies) person(e);
+  for (const e of g.enemies) if (g.visible(e.x, e.y)) person(e);
   person(p);
   for (const e of g.effects) {
     c.globalAlpha = Math.min(1, e.life * 3);
@@ -165,6 +193,7 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
     c.fillText(e.text, e.x, e.y);
   }
   c.globalAlpha = 1;
+  c.restore();
   c.fillStyle = "#071c22e8";
   c.fillRect(0, 0, 420, 83);
   c.fillStyle = "#f2dbaf";
@@ -192,12 +221,41 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   c.fillRect(22, 66, 376, 3);
   c.fillStyle = "#d4b777";
   c.fillRect(22, 66, 376 * Math.min(1, g.xp / g.xpNeed), 3);
+  const map = MINIMAP;
+  c.fillStyle = "#06191de8";
+  c.fillRect(map.x - 5, map.y - 5, map.width + 10, map.height + 10);
+  c.fillStyle = "#25463f";
+  c.fillRect(map.x, map.y, map.width, map.height);
+  const rx = map.width / RULES.width,
+    ry = map.height / RULES.height;
+  c.strokeStyle = "#b7d2bb70";
+  c.strokeRect(
+    map.x + camera.x * rx,
+    map.y + (camera.y + 83) * ry,
+    420 * rx,
+    640 * ry,
+  );
+  const mark = (x: number, y: number, r: number, color: string) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(map.x + x * rx, map.y + y * ry, r, 0, Math.PI * 2);
+    c.fill();
+  };
+  for (const spot of LANDMARKS) mark(spot.x, spot.y, 1.5, "#5e8a70");
+  for (const enemy of g.enemies)
+    mark(
+      enemy.x,
+      enemy.y,
+      enemy.kind === "boss" ? 3 : 1.8,
+      enemy.kind === "boss" ? "#ffda78" : "#e6897e",
+    );
+  mark(p.x, p.y, 3, "#b1f5d0");
   const boss = g.enemies.find((e) => e.kind === "boss");
   if (boss) {
     c.fillStyle = "#061b22dc";
-    c.fillRect(90, 91, 240, 25);
+    c.fillRect(90, 91, 220, 25);
     c.fillStyle = "#f09482";
-    c.fillRect(95, 111, (230 * boss.hp) / boss.maxHp, 3);
+    c.fillRect(95, 111, (210 * boss.hp) / boss.maxHp, 3);
     c.fillStyle = "#f3d0b8";
     c.font = "11px sans-serif";
     c.textAlign = "center";
@@ -229,6 +287,6 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
     c.fillStyle = "#e4e9cd";
     c.textAlign = "center";
     c.font = "13px sans-serif";
-    c.fillText("拖动移动，飞刀自动攻击", 210, 606);
+    c.fillText("轻推轮盘移动 · 绿点是你，红点是怪", 210, 606);
   }
 }
