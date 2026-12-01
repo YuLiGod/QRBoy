@@ -1,0 +1,42 @@
+# 千刃小侠 · QRBoy
+
+古风 Q 版竖屏单机转刀闯关原型。独立仓库：https://github.com/YuLiGod/QRBoy
+
+## 试玩
+
+```sh
+npm ci
+npm run build:preview
+npm run preview
+```
+
+打开 http://localhost:4173 。拖动移动，或使用 WASD / 方向键。飞刀自动攻击，击败敌人收集碎片与经验，升级三选一；150 秒出现 Boss。右上角暂停，切换窗口自动暂停。
+
+## 当前实现
+
+- 刀片锋锐（身体伤害）与坚韧（碰刀消耗）独立。
+- 碰刀双方各消耗 1 坚韧，短暂弹开；品质强化增加刀片坚韧。
+- 最后一把刀不碎，碰刀后失去格挡与攻击能力 0.65 秒，不能作为永久护盾。
+- 碎片优先补刀，补刀继承品质与坚韧。刀片容量最多 12。
+- 根骨、气运、身法、刀阵进阶、疾旋、添刃与护符选择。
+- 小怪、疾行怪、重甲怪、精英、Boss 与范围攻击预警。
+- 胜负结算、重开、浏览器本地击杀纪录。
+
+美术为程序绘制占位，非最终角色；头像位于 assets/branding。
+
+## 代码
+
+- assets/scripts/core.ts：无引擎依赖的战斗模型。
+- assets/scripts/BladeGame.ts：Cocos 场景组件。
+- assets/scripts/paint.ts、preview.ts：浏览器原型画面与操作。
+- tests：碰刀、保底刀、补刀、升级、Boss 与长局稳定性测试。
+
+Cocos 编辑器固定 3.8.8。微信构建与真机步骤见 docs/WECHAT.md。
+
+## 验证
+
+```sh
+npm test
+```
+
+当前是单关战斗原型，尚未完成正式美术、音效、多关卡、完整装备仓库、广告、上线审核及 Android 真机验收。不需要服务器或 AppSecret。

@@ -1,0 +1,41 @@
+import {_decorator,Component,Node,Graphics,Color,UITransform,Label,Vec3,input,Input,EventTouch,view,ResolutionPolicy,Camera,Canvas,Layers,game,Game as EngineGame} from 'cc';
+import {Game,TIERS,Fighter} from './core';
+const {ccclass}=_decorator;
+@ccclass('BladeGame')
+export class BladeGame extends Component {
+ private model=new Game();private ink!:Graphics;private hud!:Label;private overlay!:Node;private lastPhase='';private origin:{x:number;y:number}|null=null;private touchId:number|null=null;private unfreezeAt=0;
+ onLoad(){view.setDesignResolutionSize(420,760,ResolutionPolicy.SHOW_ALL);this.node.layer=Layers.Enum.UI_2D;
+ const draw=new Node('Arena');draw.layer=Layers.Enum.UI_2D;this.node.addChild(draw);draw.addComponent(UITransform).setContentSize(420,760);this.ink=draw.addComponent(Graphics);
+ this.hud=this.label(this.node,'',0,333,15);this.overlay=new Node('Choices');this.overlay.layer=Layers.Enum.UI_2D;this.node.addChild(this.overlay);
+ input.on(Input.EventType.TOUCH_START,this.down,this);input.on(Input.EventType.TOUCH_MOVE,this.move,this);input.on(Input.EventType.TOUCH_END,this.up,this);input.on(Input.EventType.TOUCH_CANCEL,this.up,this);game.on(EngineGame.EVENT_HIDE,this.hide,this);
+ }
+ private label(parent:Node,text:string,x:number,y:number,size=17){const n=new Node('Text');n.layer=Layers.Enum.UI_2D;parent.addChild(n);n.setPosition(x,y);n.addComponent(UITransform).setContentSize(390,70);const l=n.addComponent(Label);l.string=text;l.fontSize=size;l.lineHeight=size+8;l.color=new Color('#eeddb9');l.horizontalAlign=Label.HorizontalAlign.CENTER;l.verticalAlign=Label.VerticalAlign.CENTER;return l;}
+ private hide(){this.origin=null;this.touchId=null;this.model.input={x:0,y:0};if(this.model.phase==='playing')this.model.pause();}
+ private down(e:EventTouch){const q=e.getUILocation(),x=q.x,y=760-q.y;
+ if(this.model.phase==='upgrade'){if(Date.now()<this.unfreezeAt)return;for(let i=0;i<3;i++)if(y>270+i*95&&y<350+i*95)this.model.choose(this.model.choices[i]?.id);return;}
+ if(this.model.phase==='won'||this.model.phase==='lost'){this.model=new Game();return;}
+ if(this.model.phase==='paused'){this.model.pause();return;}if(x>365&&y<85){this.model.pause();return;}
+ if(this.touchId!==null)return;this.touchId=e.getID();this.origin={x:q.x,y:q.y};}
+ private move(e:EventTouch){if(!this.origin||e.getID()!==this.touchId)return;const q=e.getUILocation(),dx=q.x-this.origin.x,dy=this.origin.y-q.y,d=Math.max(35,Math.hypot(dx,dy));this.model.input={x:dx/d,y:dy/d};}
+ private up(e:EventTouch){if(e.getID()!==this.touchId)return;this.touchId=null;this.origin=null;this.model.input={x:0,y:0};}
+ update(dt:number){this.model.tick(dt);this.render();}
+ private render(){const g=this.model,p=g.player,k=this.ink;k.clear();const color=(s:string)=>new Color(s);const disc=(x:number,y:number,r:number,c:string)=>{k.fillColor=color(c);k.circle(x-210,380-y,r);k.fill();};
+ k.fillColor=color('#123536');k.rect(-210,-380,420,760);k.fill();k.strokeColor=color('#284b48');k.lineWidth=1;for(let y=90;y<720;y+=45){k.moveTo(-210,380-y);k.lineTo(210,380-y);k.stroke();}
+ for(const d of g.drops)disc(d.x,d.y,4,'#8edfc6');
+ const fighter=(f:Fighter)=>{if(f.warn>0){k.fillColor=new Color(244,108,100,55);k.circle(f.x-210,380-f.y,145);k.fill();k.strokeColor=color('#ee9582');k.circle(f.x-210,380-f.y,145);k.stroke();}
+ disc(f.x,f.y+12,f.radius+3,'#0b2329');disc(f.x,f.y+3,f.radius,f.kind==='player'?'#e6e4cd':f.kind==='boss'?'#ae555d':'#7e939b');disc(f.x,f.y-12,f.radius*.7,'#f1c9a0');disc(f.x,f.y-20,f.radius*.55,'#172831');
+ k.fillColor=color('#172831');k.rect(f.x-230,352-f.y,40,4);k.fill();k.fillColor=color(f.kind==='player'?'#94e8bf':'#e89085');k.rect(f.x-230,352-f.y,40*Math.max(0,f.hp/f.maxHp),4);k.fill();
+ for(const v of g.positions(f)){const a=f.angle+f.blades.indexOf(v.b)*Math.PI*2/f.blades.length;const dx=Math.cos(a),dy=-Math.sin(a),x=v.x-210,y=380-v.y;
+ k.fillColor=v.b.stun>0?new Color(130,160,150,90):color(TIERS[f.tier]);k.moveTo(x-dy*15,y+dx*15);k.quadraticCurveTo(x+dx*19,y+dy*19,x+dy*20,y-dx*20);k.quadraticCurveTo(x+dx*4,y+dy*4,x-dy*15,y+dx*15);k.fill();if(v.b.hp<v.b.maxHp){k.strokeColor=color('#27464a');k.moveTo(x-3,y-4);k.lineTo(x+4,y+3);k.stroke();}}
+ };for(const e of g.enemies)fighter(e);fighter(p);
+ const remain=Math.max(0,Math.ceil(150-g.time));this.hud.string=`千刃小侠  ·  竹影试炼      ${g.bossSpawned?'首领来袭':Math.floor(remain/60)+':'+String(remain%60).padStart(2,'0')}  Ⅱ\n生命 ${Math.ceil(p.hp)}/${p.maxHp}   境界 ${g.level}   飞刀 ${p.blades.length}/${g.capacity}   坚韧 ${g.toughness}`;
+ k.fillColor=color('#35564d');k.rect(-190,293,380,4);k.fill();k.fillColor=color('#d7b980');k.rect(-190,293,380*Math.min(1,g.xp/g.xpNeed),4);k.fill();
+ if(g.phase!==this.lastPhase){this.lastPhase=g.phase;this.overlay.removeAllChildren();this.origin=null;this.touchId=null;g.input={x:0,y:0};this.unfreezeAt=Date.now()+300;
+ if(g.phase==='upgrade'){this.label(this.overlay,'境界提升 · 择一修习',0,190,24);g.choices.forEach((c,i)=>this.label(this.overlay,`${c.name}\n${c.desc}`,0,70-i*95,19));}
+ if(g.phase==='paused')this.label(this.overlay,'稍作休整\n点击屏幕继续',0,0,25);
+ if(g.phase==='won'||g.phase==='lost')this.label(this.overlay,`${g.phase==='won'?'一关告捷':'胜败乃常事'}\n击败 ${g.kills} 名敌人\n点击屏幕重新开始`,0,0,24);
+ }
+ if(g.phase!=='playing'){k.fillColor=new Color(5,22,28,235);k.rect(-210,-380,420,660);k.fill();if(g.phase==='upgrade')for(let i=0;i<3;i++){k.fillColor=color('#28504b');k.roundRect(-185,30-i*95,370,80,12);k.fill();}}
+ }
+ onDestroy(){input.off(Input.EventType.TOUCH_START,this.down,this);input.off(Input.EventType.TOUCH_MOVE,this.move,this);input.off(Input.EventType.TOUCH_END,this.up,this);input.off(Input.EventType.TOUCH_CANCEL,this.up,this);game.off(EngineGame.EVENT_HIDE,this.hide,this);}
+}

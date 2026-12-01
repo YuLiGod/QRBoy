@@ -1,0 +1,12 @@
+node_modules/
+dist/
+library/
+temp/
+local/
+build/
+profiles/
+.DS_Store
+.env*
+*.pem
+*.key
+test-results/
