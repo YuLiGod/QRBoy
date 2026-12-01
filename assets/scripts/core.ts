@@ -8,12 +8,12 @@ export const RULES = {
   bottomHUD: 723,
   bossAt: 60,
   maxBlades: 40,
-  bladeRadius: 61,
+  bladeRadius: 71,
   bladeHitRadius: 12,
   clashCooldown: 0.28,
   lastBladeStun: 0.65,
   playerInvincible: 0.65,
-  playerBaseSpeed: 147.84,
+  playerBaseSpeed: 162.624,
 };
 export const TIERS = ["#dce6ed", "#7bdf9c", "#69bdff", "#c797ff", "#ffd36c"];
 export type Phase = "playing" | "upgrade" | "paused" | "lost";
@@ -119,7 +119,7 @@ export class Game {
   drops: Drop[] = [];
   bladeDrops: BladeDrop[] = [];
   absorbingBlades: BladeDrop[] = [];
-  bladeDropClock = 7;
+  bladeDropClock = 3;
   effects: Effect[] = [];
   impacts: Impact[] = [];
   sounds: ("clash" | "break")[] = [];
@@ -159,7 +159,7 @@ export class Game {
     this.player.hp = this.player.maxHp = 100;
     this.player.damage = 12;
     this.player.speed = RULES.playerBaseSpeed;
-    this.player.orbit = 61;
+    this.player.orbit = RULES.bladeRadius;
     this.player.spin = 2.9;
     this.player.blades = [];
     for (let i = 0; i < 3; i++)
@@ -311,11 +311,11 @@ export class Game {
     if (n <= 18)
       return {
         offset: (index * Math.PI * 2) / n,
-        radius: 61 + Math.max(0, n - 3) * 3,
+        radius: RULES.bladeRadius + Math.max(0, n - 3) * 3,
       };
     const inner = Math.ceil(n / 2),
       outer = n - inner;
-    const innerRadius = Math.min(84, 70 + (inner - 10) * 1.4);
+    const innerRadius = Math.min(94, 80 + (inner - 10) * 1.4);
     return index < inner
       ? { offset: (index * Math.PI * 2) / inner, radius: innerRadius }
       : {
@@ -355,7 +355,10 @@ export class Game {
             (target.radius - b.ringRadius) * Math.min(1, dt * 10);
     });
     if (f.kind === "player")
-      f.orbit = Math.max(61, ...f.blades.map((b) => b.ringRadius ?? 61));
+      f.orbit = Math.max(
+        RULES.bladeRadius,
+        ...f.blades.map((b) => b.ringRadius ?? RULES.bladeRadius),
+      );
   }
   effect(x: number, y: number, text: string, color = "#ffdc8a") {
     this.effects.push({ x, y, text, color, life: 0.7, maxLife: 0.7 });
@@ -452,7 +455,7 @@ export class Game {
   }
   spawnBladeDrop() {
     const angle = this.random() * Math.PI * 2,
-      distance = 140 + this.random() * 160;
+      distance = 100 + this.random() * 140;
     const drop = {
       id: ++this.sequence,
       x: Math.max(
@@ -467,7 +470,7 @@ export class Game {
       life: 90,
     };
     this.bladeDrops.push(drop);
-    this.bladeDrops = this.bladeDrops.slice(-10);
+    this.bladeDrops = this.bladeDrops.slice(-20);
     return drop;
   }
   bladeDamage(b: Blade) {
@@ -665,7 +668,7 @@ export class Game {
     this.bladeDropClock -= dt;
     if (this.bladeDropClock <= 0) {
       this.spawnBladeDrop();
-      this.bladeDropClock = 12 + this.random() * 6;
+      this.bladeDropClock = 4 + this.random() * 3;
     }
     for (const drop of this.absorbingBlades) {
       const dx = p.x - drop.x,

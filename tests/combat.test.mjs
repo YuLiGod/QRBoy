@@ -120,12 +120,12 @@ test("relative drag stops without drift, reverses immediately, and respects boun
   g.spawnClock = 100;
   const x = g.player.x;
   g.drag(40, 0);
-  assert.ok(Math.abs(g.player.x - x - 39.424) < 0.001);
+  assert.ok(Math.abs(g.player.x - x - 43.3664) < 0.001);
   const stopped = g.player.x;
   for (let i = 0; i < 30; i++) g.tick(0.02);
   assert.equal(g.player.x, stopped);
   g.drag(-10, 0);
-  assert.ok(Math.abs(g.player.x - stopped + 9.856) < 0.001);
+  assert.ok(Math.abs(g.player.x - stopped + 10.8416) < 0.001);
   g.drag(5000, 5000);
   assert.ok(Math.abs(g.player.x - (RULES.width - 23)) < 0.002);
   assert.ok(Math.abs(g.player.y - (RULES.height - 30)) < 0.002);
@@ -280,14 +280,14 @@ test("distant idle enemies do not exhaust the nearby spawn slots", () => {
   );
 });
 
-test("map movement is 12% faster and blades orbit clockwise in screen coordinates", () => {
+test("map movement is another 10% faster and blades orbit clockwise in screen coordinates", () => {
   const g = makeGame(50);
   g.enemies = [];
   g.player.angle = 0;
   const x = g.player.x;
   g.input = { x: 1, y: 0 };
   for (let i = 0; i < 50; i++) g.tick(0.02);
-  assert.ok(Math.abs(g.player.x - x - 147.84) < 0.001);
+  assert.ok(Math.abs(g.player.x - x - 162.624) < 0.001);
   g.player.angle = 0;
   g.input = { x: 0, y: 0 };
   const first = g.positions(g.player)[0];
@@ -417,12 +417,12 @@ test("nearby blade drops remain bounded, expire, and freeze with pause", () => {
     const d = g.spawnBladeDrop();
     assert.ok(Math.hypot(d.x - g.player.x, d.y - g.player.y) <= 301);
   }
-  assert.equal(g.bladeDrops.length, 10);
+  assert.equal(g.bladeDrops.length, 20);
   g.bladeDrops.forEach((d) => (d.life = 0.01));
   g.bladeDropClock = 100;
   g.pause();
   g.tick(0.02);
-  assert.equal(g.bladeDrops.length, 10);
+  assert.equal(g.bladeDrops.length, 20);
   g.pause();
   g.tick(0.02);
   assert.equal(g.bladeDrops.length, 0);
@@ -492,7 +492,7 @@ test("level growth expands capacity, large formations remain bounded and evenly 
   assert.equal(positions.length, 40);
   const radii = [...new Set(positions.map((p) => Math.round(p.radius)))];
   assert.equal(radii.length, 2);
-  assert.ok(g.player.orbit > 100 && g.player.orbit <= 125);
+  assert.ok(g.player.orbit > 100 && g.player.orbit <= 135);
   for (const radius of radii) {
     const ring = positions.filter((p) => Math.round(p.radius) === radius);
     const angles = ring
@@ -549,4 +549,26 @@ test("elites arrive early and continue spawning with a live boss and full mob po
   g.enemies = g.enemies.filter((e) => e.kind !== "grunt");
   g.tick(0.02);
   assert.ok(g.spawnClock < 2);
+});
+
+test("blade supplies arrive sooner and closer with a wider starting orbit", () => {
+  const g = makeGame(1301);
+  g.player.x = 630;
+  g.player.y = 900;
+  g.time = 2.99;
+  g.bladeDropClock = 0.01;
+  g.tick(0.02);
+  assert.equal(g.bladeDrops.length, 1);
+  assert.ok(g.bladeDropClock >= 4 && g.bladeDropClock <= 7);
+  for (let i = 0; i < 50; i++) {
+    const d = g.spawnBladeDrop();
+    const distance = Math.hypot(d.x - g.player.x, d.y - g.player.y);
+    assert.ok(distance >= 99.99 && distance <= 240.01);
+    assert.equal(d.tier, 0);
+  }
+  assert.equal(g.bladeDrops.length, 20);
+  assert.equal(g.player.orbit, 71);
+  assert.ok(
+    g.positions(g.player).every((p) => Math.abs(p.radius - 71) < 0.001),
+  );
 });
