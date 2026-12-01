@@ -123,8 +123,7 @@ export class BladeGame extends Component {
       this.model.pause();
       return;
     }
-    if (this.touchId !== null || y < 90 || y > 723 || (x > 318 && y < 224))
-      return;
+    if (this.touchId !== null || y < 90 || (x > 318 && y < 224)) return;
     this.touchId = e.getID();
     this.joystick.begin(x, y);
     this.model.input = { x: 0, y: 0 };

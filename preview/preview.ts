@@ -52,7 +52,7 @@ canvas.addEventListener("pointerdown", (e) => {
   const rect = canvas.getBoundingClientRect();
   const x = ((e.clientX - rect.left) * 420) / rect.width;
   const y = ((e.clientY - rect.top) * 760) / rect.height;
-  if (y < 90 || y > 723 || (x > 318 && y < 224)) return;
+  if (y < 90 || (x > 318 && y < 224)) return;
   pointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
   joystick.begin(x, y);

@@ -61,21 +61,22 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: [{ x: 210, y: 420 }],
+    touchPoints: [{ x: 210, y: 744 }],
   });
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 216, y: 420 }],
+    touchPoints: [{ x: 212, y: 744 }],
   });
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
   await expect.poll(async () => (await state()).frame).toBeGreaterThan(0);
   const moved = (await state()).x;
-  await page.waitForTimeout(200);
-  expect((await state()).x).toBeGreaterThan(moved);
+  await expect
+    .poll(async () => (await state()).x, { timeout: 10000 })
+    .toBeGreaterThan(before.x + 420);
   const turning = (await state()).x;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 212, y: 420 }],
+    touchPoints: [{ x: 208, y: 744 }],
   });
   await expect.poll(async () => (await state()).x).toBeLessThan(turning);
   await client.send("Input.dispatchTouchEvent", {
