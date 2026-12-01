@@ -1,6 +1,6 @@
 # 千刃小侠 · QRBoy
 
-古风 Q 版竖屏单机转刀闯关原型。独立仓库：https://github.com/YuLiGod/QRBoy
+古风 Q 版竖屏单机转刀无尽生存原型。独立仓库：https://github.com/YuLiGod/QRBoy
 
 ## 试玩
 

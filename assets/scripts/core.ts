@@ -16,7 +16,7 @@ export const RULES = {
   playerBaseSpeed: 147.84,
 };
 export const TIERS = ["#dce6ed", "#7bdf9c", "#69bdff", "#c797ff", "#ffd36c"];
-export type Phase = "playing" | "upgrade" | "paused" | "won" | "lost";
+export type Phase = "playing" | "upgrade" | "paused" | "lost";
 export interface Blade {
   id: number;
   hp: number;
@@ -100,8 +100,18 @@ export class Game {
   kills = 0;
   luck = 0.05;
   choices: Choice[] = [];
-  bossSpawned = false;
-  bossDefeated = false;
+  nextBossAt = RULES.bossAt;
+  bossesDefeated = 0;
+  upgradesChosen = 0;
+  get bossSpawned() {
+    return this.enemies.some((e) => e.kind === "boss");
+  }
+  get showUpgradeHelp() {
+    return this.upgradesChosen === 0;
+  }
+  get elapsed() {
+    return `${Math.floor(this.time / 60)}:${String(Math.floor(this.time % 60)).padStart(2, "0")}`;
+  }
   equipment = false;
   input = { x: 0, y: 0 };
   spawnClock = 0;
@@ -179,7 +189,7 @@ export class Game {
     );
 
     const scale = 1 + Math.floor(this.time / 45) * 0.15;
-    e.hp = e.maxHp =
+    const baseHp =
       kind === "boss"
         ? 600
         : kind === "elite"
@@ -188,7 +198,9 @@ export class Game {
             ? 65
             : kind === "runner"
               ? 22
-              : 28 * scale;
+              : 28;
+    e.hp = e.maxHp =
+      baseHp * (kind === "boss" ? 1 + this.bossesDefeated * 0.4 : scale);
     e.speed =
       kind === "runner"
         ? 75
@@ -198,6 +210,7 @@ export class Game {
             ? 25
             : 40;
     e.damage = kind === "boss" ? 18 : kind === "elite" ? 13 : 9;
+    e.damage *= 1 + Math.floor(this.time / 60) * 0.08;
     const count =
       kind === "boss" ? 8 : kind === "elite" ? 5 : kind === "guard" ? 3 : 2;
     e.tier = kind === "boss" ? 2 : kind === "elite" ? 1 : 0;
@@ -322,7 +335,9 @@ export class Game {
         (c.id !== "blade" || this.capacity < RULES.maxBlades) &&
         (c.id !== "tier" || this.player.tier < 4) &&
         (c.id !== "equipment" || (!this.equipment && this.level >= 3)) &&
-        (c.id !== "luck" || this.luck < 0.6),
+        (c.id !== "luck" || this.luck < 0.6) &&
+        (c.id !== "speed" || this.player.speed < 240) &&
+        (c.id !== "spin" || this.player.spin < 6),
     );
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(this.random() * (i + 1));
@@ -366,6 +381,7 @@ export class Game {
       this.equipment = true;
       this.luck = Math.min(0.75, this.luck + 0.15);
     }
+    this.upgradesChosen++;
     this.pendingEquipment = false;
     this.choices = [];
     this.phase = "playing";
@@ -479,8 +495,7 @@ export class Game {
       if (this.enemies.length < 20) this.spawn("elite");
       this.eliteClock += 45;
     }
-    if (!this.bossSpawned && this.time >= RULES.bossAt) {
-      this.bossSpawned = true;
+    if (!this.bossSpawned && this.time >= this.nextBossAt) {
       this.spawn("boss");
       this.effect(p.x, p.y - 90, "刀阵统领 · 来袭", "#ffb6a0");
     }
@@ -545,7 +560,11 @@ export class Game {
         shards: e.kind === "elite" ? 6 : 2,
       });
       if (e.kind === "elite") this.pendingEquipment = true;
-      if (e.kind === "boss") this.bossDefeated = true;
+      if (e.kind === "boss") {
+        this.bossesDefeated++;
+        this.nextBossAt = this.time + RULES.bossAt;
+        this.effect(p.x, p.y - 70, "首领已败 · 继续生存", "#ffda78");
+      }
     }
     this.enemies = this.enemies.filter((e) => e.hp > 0);
     for (const d of this.drops) {
@@ -562,7 +581,7 @@ export class Game {
         d.shards = 0;
       }
     }
-    this.drops = this.drops.filter((d) => d.xp > 0 || d.shards > 0);
+    this.drops = this.drops.filter((d) => d.xp > 0 || d.shards > 0).slice(-256);
     while (this.shards >= 3 && p.blades.length < this.capacity) {
       this.shards -= 3;
       p.blades.push(this.blade(this.toughness));
@@ -571,10 +590,6 @@ export class Game {
     this.shards = Math.min(this.shards, 6);
     if (p.hp <= 0) {
       this.phase = "lost";
-      return;
-    }
-    if (this.bossDefeated) {
-      this.phase = "won";
       return;
     }
     if (this.pendingEquipment) {

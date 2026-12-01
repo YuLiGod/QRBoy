@@ -36,12 +36,22 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
   expect((await state()).x).toBe(stopped);
   await page.getByRole("button", { name: "暂停", exact: true }).click();
   await expect(page.getByText("稍作休整")).toBeVisible();
-  await page.getByRole("button", { name: "继续闯关" }).click();
+  await page.getByRole("button", { name: "继续战斗" }).click();
   await page.evaluate(async () => {
     const { game } = await import("/dist/preview/preview.js");
     game.xp = game.xpNeed;
   });
   await expect(page.locator(".card")).toHaveCount(3);
+  await expect(page.locator("#subtitle")).toContainText("本局持续生效");
+  await page.waitForTimeout(350);
+  await page.locator(".card").first().click();
+  await expect(page.locator("#overlay")).toBeHidden();
+  await page.evaluate(async () => {
+    const { game } = await import("/dist/preview/preview.js");
+    game.xp = game.xpNeed;
+  });
+  await expect(page.locator(".card")).toHaveCount(3);
+  await expect(page.locator("#subtitle")).not.toContainText("本局持续生效");
   await page.waitForTimeout(350);
   await page.locator(".card").first().click();
   await expect(page.locator("#overlay")).toBeHidden();
@@ -50,7 +60,7 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
     game.player.hp = 0;
   });
   await expect(page.getByText("胜败乃常事")).toBeVisible();
-  await page.getByRole("button", { name: "再闯一次" }).click();
+  await page.getByRole("button", { name: "再战一次" }).click();
   expect((await state()).phase).toBe("playing");
   expect((await state()).level).toBe(1);
   expect(errors).toEqual([]);

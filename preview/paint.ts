@@ -211,21 +211,14 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   c.fillText("千刃小侠", 22, 32);
   c.fillStyle = "#92b6b3";
   c.font = "11px sans-serif";
-  c.fillText("竹影试炼 · 第一关", 22, 52);
+  c.fillText("竹影谷 · 无尽生存", 22, 52);
   c.textAlign = "right";
   c.fillStyle = "#f1dfbd";
   c.font = "bold 16px monospace";
-  const remain = Math.max(0, Math.ceil(RULES.bossAt - g.time));
-  c.fillText(
-    g.bossSpawned
-      ? "首领来袭"
-      : `${Math.floor(remain / 60)}:${String(remain % 60).padStart(2, "0")}`,
-    350,
-    32,
-  );
+  c.fillText(g.elapsed, 350, 32);
   c.fillStyle = "#86aaa7";
   c.font = "10px sans-serif";
-  c.fillText("距首领现身", 350, 50);
+  c.fillText(g.bossSpawned ? "首领来袭" : "生存时间", 350, 50);
   c.fillStyle = "#314b48";
   c.fillRect(22, 66, 376, 3);
   c.fillStyle = "#d4b777";

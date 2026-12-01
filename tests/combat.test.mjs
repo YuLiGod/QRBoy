@@ -60,14 +60,23 @@ test("pause and upgrade freeze battle; legal choice resumes", () => {
   assert.equal(g.choose(g.choices[0].id), true);
   assert.equal(g.phase, "playing");
 });
-test("boss spawns once and death wins the stage", () => {
+test("boss defeat continues survival and schedules another boss", () => {
   const g = makeGame(5);
   g.time = 149.99;
   g.tick(0.02);
   assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
   g.enemies.find((e) => e.kind === "boss").hp = 0;
   g.tick(0.02);
-  assert.equal(g.phase, "won");
+  assert.equal(g.phase, "playing");
+  assert.equal(g.bossesDefeated, 1);
+  g.time = g.nextBossAt - 0.01;
+  g.tick(0.02);
+  const bosses = g.enemies.filter((e) => e.kind === "boss");
+  assert.equal(bosses.length, 1);
+  assert.ok(bosses[0].maxHp > 600);
+  g.time += 600;
+  g.tick(0.02);
+  assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
 });
 test("same contact cannot drain blade multiple times in one collision", () => {
   const g = makeGame(6),
@@ -284,4 +293,27 @@ test("map movement is 12% faster and blades orbit clockwise in screen coordinate
   g.tick(0.02);
   const next = g.positions(g.player)[0];
   assert.ok(next.y > first.y && next.x < first.x);
+});
+
+test("first upgrade explains choices once per run; invalid choices do not dismiss it", () => {
+  const g = makeGame(90);
+  g.offer();
+  assert.equal(g.showUpgradeHelp, true);
+  assert.equal(g.choose("invalid"), false);
+  assert.equal(g.showUpgradeHelp, true);
+  g.choose(g.choices[0].id);
+  g.offer();
+  assert.equal(g.showUpgradeHelp, false);
+  assert.equal(new Game(91).showUpgradeHelp, true);
+});
+test("all ordinary enemy types get stronger during endless survival", () => {
+  const g = makeGame(92);
+  for (const kind of ["grunt", "guard", "runner", "elite"]) {
+    g.time = 0;
+    const early = g.spawn(kind);
+    g.time = 600;
+    const late = g.spawn(kind);
+    assert.ok(late.hp > early.hp);
+    assert.ok(late.damage > early.damage);
+  }
 });

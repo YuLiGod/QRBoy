@@ -108,7 +108,9 @@ function overlay() {
     releaseAt = performance.now() + 280;
     el("eyebrow").textContent = "修习 · 悟道";
     el("title").textContent = "境界提升";
-    el("subtitle").textContent = `第 ${game.level} 境 · 择一修习，即刻再战`;
+    el("subtitle").textContent = game.showUpgradeHelp
+      ? "战斗已暂停，点选一张立即变强。强化角色或刀片，本局持续生效。"
+      : `第 ${game.level} 境 · 择一修习，即刻再战`;
     for (const c of game.choices) {
       const b = document.createElement("button");
       b.className = "card";
@@ -123,15 +125,13 @@ function overlay() {
     el("eyebrow").textContent = "歇息 · 调息";
     el("title").textContent = "稍作休整";
     el("subtitle").textContent = "刀阵已暂停，准备好后继续";
-    el("action").textContent = "继续闯关";
+    el("action").textContent = "继续战斗";
   } else {
-    const won = phase === "won";
-    el("eyebrow").textContent = won ? "试炼 · 告捷" : "江湖 · 再起";
-    el("title").textContent = won ? "一关告捷" : "胜败乃常事";
-    el("subtitle").textContent = won
-      ? "千刃归鞘，小侠初成。"
-      : "留得一刃在，再战亦有时。";
-    el("action").textContent = "再闯一次";
+    el("eyebrow").textContent = "江湖 · 再起";
+    el("title").textContent = "胜败乃常事";
+    el("subtitle").textContent =
+      `本次生存 ${game.elapsed} · 击败 ${game.bossesDefeated} 位首领`;
+    el("action").textContent = "再战一次";
     el("stats").classList.remove("hidden");
     el("stats").textContent =
       `击败 ${game.kills} 名敌人 · 达到第 ${game.level} 境`;

@@ -97,7 +97,7 @@ export class BladeGame extends Component {
           this.model.choose(this.model.choices[i]?.id);
       return;
     }
-    if (this.model.phase === "won" || this.model.phase === "lost") {
+    if (this.model.phase === "lost") {
       this.model = new Game();
       return;
     }
@@ -303,8 +303,7 @@ export class BladeGame extends Component {
         enemy.kind === "boss" ? "#ffda78" : "#e6897e",
       );
     mark(p.x, p.y, 3, "#b1f5d0");
-    const remain = Math.max(0, Math.ceil(150 - g.time));
-    this.hud.string = `千刃小侠  ·  竹影试炼      ${g.bossSpawned ? "首领来袭" : Math.floor(remain / 60) + ":" + String(remain % 60).padStart(2, "0")}  Ⅱ\n生命 ${Math.ceil(p.hp)}/${p.maxHp}   境界 ${g.level}   飞刀 ${p.blades.length}/${g.capacity}   坚韧 ${g.toughness}`;
+    this.hud.string = `千刃小侠 · 无尽生存   ${g.elapsed}  Ⅱ\n生命 ${Math.ceil(p.hp)}/${p.maxHp}   境界 ${g.level}   飞刀 ${p.blades.length}/${g.capacity}   坚韧 ${g.toughness}`;
     k.fillColor = color("#35564d");
     k.rect(-190, 293, 380, 4);
     k.fill();
@@ -320,16 +319,24 @@ export class BladeGame extends Component {
       this.unfreezeAt = Date.now() + 300;
       if (g.phase === "upgrade") {
         this.label(this.overlay, "境界提升 · 择一修习", 0, 190, 24);
+        if (g.showUpgradeHelp)
+          this.label(
+            this.overlay,
+            "战斗已暂停，点选一张立即变强\n强化角色或刀片，本局持续生效",
+            0,
+            130,
+            15,
+          );
         g.choices.forEach((c, i) =>
           this.label(this.overlay, `${c.name}\n${c.desc}`, 0, 70 - i * 95, 19),
         );
       }
       if (g.phase === "paused")
         this.label(this.overlay, "稍作休整\n点击屏幕继续", 0, 0, 25);
-      if (g.phase === "won" || g.phase === "lost")
+      if (g.phase === "lost")
         this.label(
           this.overlay,
-          `${g.phase === "won" ? "一关告捷" : "胜败乃常事"}\n击败 ${g.kills} 名敌人\n点击屏幕重新开始`,
+          `生存 ${g.elapsed}\n击败 ${g.kills} 名敌人 · ${g.bossesDefeated} 位首领\n点击屏幕重新开始`,
           0,
           0,
           24,
