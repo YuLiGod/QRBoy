@@ -26,6 +26,7 @@ import { FloatingJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
 import { bladeVisual, impactPieces } from "./feedback";
+import { GameArt } from "./GameArt";
 const { ccclass } = _decorator;
 @ccclass("BladeGame")
 export class BladeGame extends Component {
@@ -34,6 +35,7 @@ export class BladeGame extends Component {
   private clips: Partial<Record<"clash" | "break", AudioClip>> = {};
   private soundReadyAt = 0;
 
+  private art!: GameArt;
   private ink!: Graphics;
   private hud!: Label;
   private overlay!: Node;
@@ -55,6 +57,7 @@ export class BladeGame extends Component {
     this.node.addChild(draw);
     draw.addComponent(UITransform).setContentSize(420, 760);
     this.ink = draw.addComponent(Graphics);
+    this.art = new GameArt(this.node);
     this.landmarkLabels = LANDMARKS.map((mark) => {
       const label = this.label(this.node, mark.name, 0, 0, 13);
       label.color = new Color(157, 189, 160, 115);
@@ -153,6 +156,7 @@ export class BladeGame extends Component {
       if (clip) this.audio.playOneShot(clip, name === "break" ? 0.65 : 0.45);
       this.soundReadyAt = Date.now() + 85;
     }
+    this.art.sync(this.model);
     this.render();
   }
   private render() {
@@ -167,24 +171,10 @@ export class BladeGame extends Component {
       k.circle(x - 210, 380 - y, r);
       k.fill();
     };
-    k.fillColor = color("#123536");
-    k.rect(-210, -380, 420, 760);
-    k.fill();
-    k.strokeColor = color("#284b48");
-    k.lineWidth = 1;
-    for (
-      let y = Math.floor((camera.y + 83) / 64) * 64;
-      y < camera.y + 723;
-      y += 64
-    ) {
-      k.moveTo(-210, 380 - (y - camera.y));
-      k.lineTo(210, 380 - (y - camera.y));
-      k.stroke();
-    }
-    for (let x = Math.floor(camera.x / 64) * 64; x < camera.x + 420; x += 64) {
-      k.moveTo(x - camera.x - 210, 297);
-      k.lineTo(x - camera.x - 210, -343);
-      k.stroke();
+    if (!this.art.groundReady) {
+      k.fillColor = color("#647252");
+      k.rect(-210, -380, 420, 760);
+      k.fill();
     }
     k.lineWidth = 3;
     k.strokeColor = new Color(137, 175, 138, 130);
@@ -199,7 +189,7 @@ export class BladeGame extends Component {
     LANDMARKS.forEach((mark, i) => {
       const sx = mark.x - camera.x,
         sy = mark.y - camera.y;
-      if (g.visible(mark.x, mark.y)) {
+      if (!this.art.ready && g.visible(mark.x, mark.y)) {
         k.fillColor = new Color(99, 135, 110, 30);
         k.ellipse(sx - 210, 380 - sy, 75, 43);
         k.fill();
@@ -229,19 +219,21 @@ export class BladeGame extends Component {
         k.circle(f.x - 210, 380 - f.y, 145);
         k.stroke();
       }
-      disc(f.x, f.y + 12, f.radius + 3, "#0b2329");
-      disc(
-        f.x,
-        f.y + 3,
-        f.radius,
-        f.kind === "player"
-          ? "#e6e4cd"
-          : f.kind === "boss"
-            ? "#ae555d"
-            : "#7e939b",
-      );
-      disc(f.x, f.y - 12, f.radius * 0.7, "#f1c9a0");
-      disc(f.x, f.y - 20, f.radius * 0.55, "#172831");
+      if (!this.art.ready) {
+        disc(f.x, f.y + 12, f.radius + 3, "#0b2329");
+        disc(
+          f.x,
+          f.y + 3,
+          f.radius,
+          f.kind === "player"
+            ? "#e6e4cd"
+            : f.kind === "boss"
+              ? "#ae555d"
+              : "#7e939b",
+        );
+        disc(f.x, f.y - 12, f.radius * 0.7, "#f1c9a0");
+        disc(f.x, f.y - 20, f.radius * 0.55, "#172831");
+      }
       k.fillColor = color("#172831");
       k.rect(f.x - 230, 352 - f.y, 40, 4);
       k.fill();
@@ -278,11 +270,30 @@ export class BladeGame extends Component {
         curve(CRESCENT.inner);
         k.close();
         k.fill();
+        k.moveTo(...point(...CRESCENT.tip));
+        curve(CRESCENT.outer);
+        curve(CRESCENT.inner);
+        k.close();
         k.stroke();
         k.strokeColor = new Color(255, 244, 205, alpha);
         k.lineWidth = 1.3;
         k.moveTo(...point(...CRESCENT.gleamStart));
         curve(CRESCENT.gleam);
+        k.stroke();
+        k.fillColor = new Color(35, 145, 130, alpha);
+        k.moveTo(...point(14, -3));
+        k.lineTo(...point(17, 0));
+        k.lineTo(...point(14, 3));
+        k.lineTo(...point(11, 0));
+        k.close();
+        k.fill();
+        k.strokeColor = new Color(244, 218, 154, alpha);
+        k.lineWidth = 0.8;
+        k.moveTo(...point(14, -3));
+        k.lineTo(...point(17, 0));
+        k.lineTo(...point(14, 3));
+        k.lineTo(...point(11, 0));
+        k.close();
         k.stroke();
         if (v.b.hp < v.b.maxHp) {
           k.strokeColor = color("#27464a");
@@ -384,9 +395,16 @@ export class BladeGame extends Component {
             130,
             15,
           );
-        g.choices.forEach((c, i) =>
-          this.label(this.overlay, `${c.name}\n${c.desc}`, 0, 70 - i * 95, 19),
-        );
+        g.choices.forEach((c, i) => {
+          const label = this.label(
+            this.overlay,
+            `${c.name}\n${c.desc}`,
+            0,
+            70 - i * 95,
+            19,
+          );
+          label.color = new Color("#30463c");
+        });
       }
       if (g.phase === "paused")
         this.label(this.overlay, "稍作休整\n点击屏幕继续", 0, 0, 25);
@@ -424,13 +442,18 @@ export class BladeGame extends Component {
       k.fill();
       if (g.phase === "upgrade")
         for (let i = 0; i < 3; i++) {
-          k.fillColor = color("#28504b");
-          k.roundRect(-185, 30 - i * 95, 370, 80, 12);
+          k.fillColor = color("#ead9af");
+          k.roundRect(-185, 30 - i * 95, 370, 80, 8);
           k.fill();
+          k.strokeColor = color("#b99450");
+          k.lineWidth = 2;
+          k.roundRect(-181, 34 - i * 95, 362, 72, 6);
+          k.stroke();
         }
     }
   }
   onDestroy() {
+    this.art?.destroy();
     input.off(Input.EventType.TOUCH_START, this.down, this);
     input.off(Input.EventType.TOUCH_MOVE, this.move, this);
     input.off(Input.EventType.TOUCH_END, this.up, this);

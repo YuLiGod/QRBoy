@@ -16,6 +16,10 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
       ?.getChildByName("Canvas")
       ?.getComponent("BladeGame"),
   );
+  await page.waitForFunction(() => {
+    const c = window.cc.director.getScene().getChildByName("Canvas").getComponent("BladeGame");
+    return c.art.ready && c.art.groundReady;
+  });
   const state = () =>
     page.evaluate(() => {
       const c = window.cc.director

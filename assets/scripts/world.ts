@@ -7,3 +7,15 @@ export const LANDMARKS = [
   { x: 1000, y: 1510, name: "古剑坪" },
 ];
 export const MINIMAP = { x: 326, y: 96, width: 78, height: 112 };
+
+export const DECOR = LANDMARKS.flatMap((m, i) => [
+  { x: m.x - 55, y: m.y - 28, cell: 4, height: 170 },
+  { x: m.x + 54, y: m.y + 20, cell: 5, height: 120 },
+]);
+// Perimeter vegetation leaves the playfield clear and gives the map a boundary.
+for (let y = 110; y < 1800; y += 250) {
+  DECOR.push(
+    { x: 40, y, cell: 4, height: 185 },
+    { x: 1220, y: y + 80, cell: 4, height: 185 },
+  );
+}

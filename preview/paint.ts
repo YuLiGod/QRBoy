@@ -2,12 +2,13 @@ import { Game, Fighter, TIERS, RULES } from "../assets/scripts/core.js";
 import { LANDMARKS, MINIMAP } from "../assets/scripts/world.js";
 import { CRESCENT } from "../assets/scripts/blade-shape.js";
 import { bladeVisual, impactPieces } from "../assets/scripts/feedback.js";
+import { paintTerrain, paintActor, hasArt } from "./art.js";
 export function paint(c: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   c.clearRect(0, 0, 420, 760);
   const bg = c.createLinearGradient(0, 0, 420, 760);
-  bg.addColorStop(0, "#163b3d");
-  bg.addColorStop(1, "#0b242a");
+  bg.addColorStop(0, "#647252");
+  bg.addColorStop(1, "#526448");
   c.fillStyle = bg;
   c.fillRect(0, 0, 420, 760);
   const camera = g.camera;
@@ -16,30 +17,13 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
   c.rect(0, 83, 420, 640);
   c.clip();
   c.translate(-camera.x, -camera.y);
-  c.strokeStyle = "#ffffff0a";
-  c.lineWidth = 1;
-  for (let x = Math.floor(camera.x / 64) * 64; x < camera.x + 420; x += 64) {
-    c.beginPath();
-    c.moveTo(x, camera.y + 83);
-    c.lineTo(x, camera.y + 723);
-    c.stroke();
-  }
-  for (
-    let y = Math.floor((camera.y + 83) / 64) * 64;
-    y < camera.y + 723;
-    y += 64
-  ) {
-    c.beginPath();
-    c.moveTo(camera.x, y);
-    c.lineTo(camera.x + 420, y);
-    c.stroke();
-  }
+  paintTerrain(c, g);
   c.strokeStyle = "#89af8a80";
   c.lineWidth = 3;
   c.strokeRect(0, 0, RULES.width, RULES.height);
   c.lineWidth = 1;
   for (const spot of LANDMARKS)
-    if (g.visible(spot.x, spot.y)) {
+    if (!hasArt() && g.visible(spot.x, spot.y)) {
       c.fillStyle = "#64876922";
       c.beginPath();
       c.ellipse(spot.x, spot.y, 75, 43, 0, 0, Math.PI * 2);
@@ -84,73 +68,83 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
     const hero = f.kind === "player",
       boss = f.kind === "boss",
       s = boss ? 1.55 : hero ? 1.05 : 0.9;
-    c.save();
-    c.translate(f.x, f.y);
-    c.scale(s, s);
-    c.globalAlpha = f.invincible > 0 ? 0.55 : 1;
-    c.fillStyle = "#0005";
-    c.beginPath();
-    c.ellipse(0, 15, 18, 7, 0, 0, 7);
-    c.fill();
-    if (boss && f.warn > 0) {
+    if (!paintActor(c, g, f)) {
       c.save();
-      c.scale(1 / s, 1 / s);
+      c.translate(f.x, f.y);
+      c.scale(s, s);
+      c.globalAlpha = f.invincible > 0 ? 0.55 : 1;
+      c.fillStyle = "#0005";
+      c.beginPath();
+      c.ellipse(0, 15, 18, 7, 0, 0, 7);
+      c.fill();
+      if (boss && f.warn > 0) {
+        c.save();
+        c.scale(1 / s, 1 / s);
+        c.fillStyle = "#ff6f6f25";
+        c.strokeStyle = "#ff9d86";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(0, 0, 145, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = "#fff0c9";
+        c.font = "bold 15px sans-serif";
+        c.textAlign = "center";
+        c.fillText("散刃 · 离开红圈", 0, -110);
+        c.restore();
+      }
+      c.fillStyle = hero
+        ? "#f1e9d2"
+        : boss
+          ? "#ac5354"
+          : f.kind === "guard"
+            ? "#829390"
+            : "#6c8090";
+      c.beginPath();
+      c.moveTo(-10, -4);
+      c.lineTo(13, -4);
+      c.lineTo(19, 16);
+      c.quadraticCurveTo(0, 23, -18, 15);
+      c.closePath();
+      c.fill();
+      c.fillStyle = hero ? "#57b9ad" : "#c59b74";
+      c.fillRect(-3, -2, 6, 20);
+      c.fillStyle = "#17242b";
+      c.fillRect(-11, 3, 23, 4);
+      c.fillStyle = "#efd0a5";
+      c.beginPath();
+      c.arc(0, -13, 12, 0, 7);
+      c.fill();
+      c.fillStyle = "#18252e";
+      c.beginPath();
+      c.arc(0, -18, 12, Math.PI, Math.PI * 2);
+      c.lineTo(11, -10);
+      c.lineTo(4, -17);
+      c.lineTo(-7, -11);
+      c.lineTo(-12, -11);
+      c.fill();
+      c.beginPath();
+      c.arc(1, -30, 5, 0, 7);
+      c.fill();
+      c.strokeStyle = hero ? "#ef8571" : "#af7c79";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(4, -26);
+      c.quadraticCurveTo(18, -25, 20 + Math.sin(g.time * 6) * 5, -15);
+      c.stroke();
+      c.fillStyle = "#25343b";
+      c.fillRect(-7, -13, 3, 3);
+      c.fillRect(5, -13, 3, 3);
+      c.restore();
+    } else if (boss && f.warn > 0) {
       c.fillStyle = "#ff6f6f25";
       c.strokeStyle = "#ff9d86";
       c.lineWidth = 2;
       c.beginPath();
-      c.arc(0, 0, 145, 0, Math.PI * 2);
+      c.arc(f.x, f.y, 145, 0, Math.PI * 2);
       c.fill();
       c.stroke();
-      c.fillStyle = "#fff0c9";
-      c.font = "bold 15px sans-serif";
-      c.textAlign = "center";
-      c.fillText("散刃 · 离开红圈", 0, -110);
-      c.restore();
     }
-    c.fillStyle = hero
-      ? "#f1e9d2"
-      : boss
-        ? "#ac5354"
-        : f.kind === "guard"
-          ? "#829390"
-          : "#6c8090";
-    c.beginPath();
-    c.moveTo(-10, -4);
-    c.lineTo(13, -4);
-    c.lineTo(19, 16);
-    c.quadraticCurveTo(0, 23, -18, 15);
-    c.closePath();
-    c.fill();
-    c.fillStyle = hero ? "#57b9ad" : "#c59b74";
-    c.fillRect(-3, -2, 6, 20);
-    c.fillStyle = "#17242b";
-    c.fillRect(-11, 3, 23, 4);
-    c.fillStyle = "#efd0a5";
-    c.beginPath();
-    c.arc(0, -13, 12, 0, 7);
-    c.fill();
-    c.fillStyle = "#18252e";
-    c.beginPath();
-    c.arc(0, -18, 12, Math.PI, Math.PI * 2);
-    c.lineTo(11, -10);
-    c.lineTo(4, -17);
-    c.lineTo(-7, -11);
-    c.lineTo(-12, -11);
-    c.fill();
-    c.beginPath();
-    c.arc(1, -30, 5, 0, 7);
-    c.fill();
-    c.strokeStyle = hero ? "#ef8571" : "#af7c79";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(4, -26);
-    c.quadraticCurveTo(18, -25, 20 + Math.sin(g.time * 6) * 5, -15);
-    c.stroke();
-    c.fillStyle = "#25343b";
-    c.fillRect(-7, -13, 3, 3);
-    c.fillRect(5, -13, 3, 3);
-    c.restore();
     c.fillStyle = "#09181dcc";
     c.fillRect(f.x - 20, f.y + 26, 40, 4);
     c.fillStyle = hero ? "#83e2bd" : "#ef9283";
@@ -181,6 +175,17 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       c.beginPath();
       c.moveTo(...CRESCENT.gleamStart);
       c.bezierCurveTo(...CRESCENT.gleam);
+      c.stroke();
+      c.fillStyle = "#239182";
+      c.strokeStyle = "#f4da9a";
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(14, -3);
+      c.lineTo(17, 0);
+      c.lineTo(14, 3);
+      c.lineTo(11, 0);
+      c.closePath();
+      c.fill();
       c.stroke();
       if (b.hp < b.maxHp) {
         c.shadowBlur = 0;
