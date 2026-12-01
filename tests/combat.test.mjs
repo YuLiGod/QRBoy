@@ -102,18 +102,19 @@ test("relative drag stops without drift, reverses immediately, and respects boun
   g.spawnClock = 100;
   const x = g.player.x;
   g.drag(40, 0);
-  assert.ok(Math.abs(g.player.x - x - 40) < 0.001);
+  assert.ok(Math.abs(g.player.x - x - 35.2) < 0.001);
   const stopped = g.player.x;
   for (let i = 0; i < 30; i++) g.tick(0.02);
   assert.equal(g.player.x, stopped);
   g.drag(-10, 0);
-  assert.ok(Math.abs(g.player.x - stopped + 10) < 0.001);
+  assert.ok(Math.abs(g.player.x - stopped + 8.8) < 0.001);
   g.drag(5000, 5000);
-  assert.equal(g.player.x, 397);
-  assert.equal(g.player.y, 725);
+  assert.ok(Math.abs(g.player.x - 397) < 0.002);
+  assert.ok(Math.abs(g.player.y - 725) < 0.002);
+  const edge = g.player.x;
   g.pause();
   g.drag(-100, -100);
-  assert.equal(g.player.x, 397);
+  assert.equal(g.player.x, edge);
 });
 test("fast swipe checks enemies along its path instead of teleporting through them", () => {
   const g = new Game(13);
@@ -125,4 +126,74 @@ test("fast swipe checks enemies along its path instead of teleporting through th
   enemy.speed = 0;
   g.drag(240, 0);
   assert.ok(g.player.hp < g.player.maxHp);
+});
+
+test("solid monster body blocks fast drags, permits sliding, and uses boss radius", () => {
+  const g = new Game(20);
+  g.enemies = [];
+  g.spawnClock = 100;
+  g.player.x = 90;
+  const enemy = g.spawn("guard", 210, 420);
+  enemy.blades = [];
+  enemy.hp = enemy.maxHp = 1e6;
+  enemy.speed = 0;
+  g.drag(350, 0);
+  assert.ok(g.player.x <= 180.001);
+  assert.ok(g.player.x >= 179.9);
+  const y = g.player.y;
+  g.drag(30, -45);
+  assert.ok(g.player.y < y);
+  assert.ok(
+    Math.hypot(g.player.x - enemy.x, g.player.y - enemy.y) >= 30 - 0.001,
+  );
+  g.enemies = [];
+  g.player.x = 90;
+  g.player.y = 420;
+  const boss = g.spawn("boss", 210, 420);
+  boss.hp = 1e6;
+  boss.blades = [];
+  g.drag(350, 0);
+  assert.ok(g.player.x <= 210 - 42 + 0.001);
+});
+test("walls and multiple bodies remain solid through repeated diagonal drags", () => {
+  const g = new Game(21);
+  g.enemies = [];
+  g.spawnClock = 100;
+  g.player.x = 80;
+  g.player.y = 200;
+  for (const [x, y] of [
+    [145, 200],
+    [175, 230],
+    [220, 180],
+    [350, 500],
+  ]) {
+    const e = g.spawn("guard", x, y);
+    e.blades = [];
+    e.hp = e.maxHp = 1e9;
+    e.speed = 0;
+  }
+  for (let i = 0; i < 1000; i++) {
+    g.drag((g.random() - 0.5) * 140, (g.random() - 0.5) * 140);
+    assert.ok(g.player.x >= 23 - 0.001 && g.player.x <= 397 + 0.001);
+    assert.ok(g.player.y >= 100 - 0.001 && g.player.y <= 725 + 0.001);
+    for (const e of g.enemies)
+      assert.ok(
+        Math.hypot(g.player.x - e.x, g.player.y - e.y) >=
+          g.player.radius + e.radius - 0.001,
+      );
+  }
+});
+test("enemies cannot spawn inside the player and dead enemies do not block", () => {
+  const g = new Game(22);
+  g.enemies = [];
+  const e = g.spawn("grunt", g.player.x, g.player.y);
+  assert.ok(
+    Math.hypot(e.x - g.player.x, e.y - g.player.y) > e.radius + g.player.radius,
+  );
+  g.enemies = [];
+  g.player.x = 90;
+  const dead = g.spawn("grunt", 160, 420);
+  dead.hp = 0;
+  g.drag(160, 0);
+  assert.ok(g.player.x > 200);
 });

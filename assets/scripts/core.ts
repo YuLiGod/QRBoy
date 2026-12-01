@@ -9,6 +9,7 @@ export const RULES = {
   clashCooldown: 0.28,
   lastBladeStun: 0.65,
   playerInvincible: 0.65,
+  playerBaseSpeed: 132,
 };
 export const TIERS = ["#dce6ed", "#7bdf9c", "#69bdff", "#c797ff", "#ffd36c"];
 export type Phase = "playing" | "upgrade" | "paused" | "won" | "lost";
@@ -110,7 +111,7 @@ export class Game {
     this.player = this.fighter("player", 210, 420);
     this.player.hp = this.player.maxHp = 100;
     this.player.damage = 12;
-    this.player.speed = 150;
+    this.player.speed = RULES.playerBaseSpeed;
     this.player.orbit = 61;
     this.player.spin = 2.9;
     this.fill();
@@ -180,6 +181,12 @@ export class Game {
     e.blades = Array.from({ length: count }, () =>
       this.blade(kind === "boss" ? 3 : kind === "elite" ? 2 : 1),
     );
+    // Never materialize an enemy inside the player's solid body.
+    if (
+      Math.hypot(e.x - this.player.x, e.y - this.player.y) <
+      e.radius + this.player.radius + 1
+    )
+      e.x = this.player.x < RULES.width / 2 ? 402 : 18;
     this.enemies.push(e);
     return e;
   }
@@ -319,9 +326,56 @@ export class Game {
     const y = Math.max(-RULES.height, Math.min(RULES.height, dy * scale));
     const steps = Math.ceil(Math.hypot(x, y) / 8);
     for (let i = 0; i < steps && this.phase === "playing"; i++) {
-      this.player.x += x / steps;
-      this.player.y += y / steps;
+      this.movePlayer(x / steps, y / steps);
       this.tick(0);
+    }
+  }
+  // Sweep a circle against live enemy bodies and arena edges. Keep tangential
+  // motion at contact, but never push an enemy or store a rebound velocity.
+  private movePlayer(dx: number, dy: number) {
+    const p = this.player;
+    for (let pass = 0; pass < 4; pass++) {
+      const length = Math.hypot(dx, dy);
+      if (length < 0.00001) break;
+      let hit = 1,
+        nx = 0,
+        ny = 0;
+      const consider = (t: number, x: number, y: number) => {
+        if (t >= -0.000001 && t < hit) {
+          hit = Math.max(0, t);
+          nx = x;
+          ny = y;
+        }
+      };
+      if (dx < 0) consider((23 - p.x) / dx, 1, 0);
+      if (dx > 0) consider((397 - p.x) / dx, -1, 0);
+      if (dy < 0) consider((100 - p.y) / dy, 0, 1);
+      if (dy > 0) consider((725 - p.y) / dy, 0, -1);
+      for (const e of this.enemies) {
+        if (e.hp <= 0) continue;
+        const rx = p.x - e.x,
+          ry = p.y - e.y;
+        const radius = p.radius + e.radius;
+        const b = rx * dx + ry * dy;
+        if (b >= 0) continue;
+        const c = rx * rx + ry * ry - radius * radius;
+        const discriminant = b * b - length * length * c;
+        if (discriminant < 0) continue;
+        const t = (-b - Math.sqrt(discriminant)) / (length * length);
+        const hx = rx + dx * t,
+          hy = ry + dy * t;
+        const normalLength = Math.hypot(hx, hy) || 1;
+        consider(t, hx / normalLength, hy / normalLength);
+      }
+      const travel = nx || ny ? Math.max(0, hit - 0.001 / length) : 1;
+      p.x += dx * travel;
+      p.y += dy * travel;
+      if (!nx && !ny) break;
+      dx *= 1 - travel;
+      dy *= 1 - travel;
+      const inward = Math.min(0, dx * nx + dy * ny);
+      dx -= inward * nx;
+      dy -= inward * ny;
     }
   }
   tick(dt: number) {
@@ -335,8 +389,10 @@ export class Game {
     for (const e of this.effects) e.y -= dt * 30;
     const length = Math.hypot(this.input.x, this.input.y);
     if (length > 0) {
-      p.x += (this.input.x / Math.max(1, length)) * p.speed * dt;
-      p.y += (this.input.y / Math.max(1, length)) * p.speed * dt;
+      this.movePlayer(
+        (this.input.x / Math.max(1, length)) * p.speed * dt,
+        (this.input.y / Math.max(1, length)) * p.speed * dt,
+      );
     }
     p.x = Math.max(23, Math.min(397, p.x));
     p.y = Math.max(100, Math.min(725, p.y));
@@ -385,7 +441,7 @@ export class Game {
           if (e.warn <= 0 && d < 145) this.damage(p, 25);
         }
       }
-      if (d < e.radius + p.radius) this.damage(p, e.damage);
+      if (d <= e.radius + p.radius + 0.1) this.damage(p, e.damage);
       const pp = this.positions(p),
         ep = this.positions(e);
       for (const a of pp)
