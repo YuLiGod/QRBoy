@@ -13,7 +13,7 @@ import {
   resources,
 } from "cc";
 import { Game } from "./core";
-import { TILE, actorArt, ArtMotion, atlasRect } from "./art";
+import { TILE, actorArt, ArtMotion, atlasRect, terrainTiles } from "./art";
 export class GameArt {
   ready = false;
   groundReady = false;
@@ -31,6 +31,10 @@ export class GameArt {
   constructor(parent: Node) {
     this.root = this.group(parent, "PaintedArt");
     this.root.setSiblingIndex(0);
+    const base = this.group(this.root, "GrassFallback").addComponent(Graphics);
+    base.fillColor = new Color("#65983d");
+    base.rect(-210, -380, 420, 760);
+    base.fill();
     this.terrain = this.group(this.root, "Terrain");
     this.props = this.group(this.root, "BambooAndStones");
     this.shadows = this.group(this.root, "Shadows").addComponent(Graphics);
@@ -39,7 +43,7 @@ export class GameArt {
       if (error || !this.root.isValid) return;
       this.ground = new SpriteFrame();
       this.ground.texture = texture;
-      for (let i = 0; i < 16; i++)
+      for (let i = 0; i < 30; i++)
         this.tiles.push(this.make(this.terrain, this.ground));
       this.groundReady = true;
     });
@@ -82,30 +86,21 @@ export class GameArt {
     const camera = g.camera;
     if (this.groundReady) {
       let i = 0;
-      for (
-        let y = Math.floor((camera.y + 83) / TILE) * TILE;
-        y < camera.y + 723;
-        y += TILE
-      )
-        for (
-          let x = Math.floor(camera.x / TILE) * TILE;
-          x < camera.x + 420;
-          x += TILE
-        ) {
-          const s = this.tiles[i++];
-          s.node.active = true;
-          s.node.setScale(
-            Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
-            Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
-            1,
-          );
-          this.position(
-            s,
-            x - camera.x + TILE / 2,
-            y - camera.y + TILE / 2,
-            TILE + 0.5,
-          );
-        }
+      for (const { x, y } of terrainTiles(camera)) {
+        const s = this.tiles[i++];
+        s.node.active = true;
+        s.node.setScale(
+          Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
+          Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
+          1,
+        );
+        this.position(
+          s,
+          x - camera.x + TILE / 2,
+          y - camera.y + TILE / 2,
+          TILE + 2,
+        );
+      }
       for (; i < this.tiles.length; i++) this.tiles[i].node.active = false;
     }
     if (!this.ready) return;

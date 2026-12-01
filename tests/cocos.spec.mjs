@@ -99,6 +99,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
       .getScene()
       .getChildByName("Canvas")
       .getComponent("BladeGame");
+    c.model.nextUpgradeAt = 0;
     c.model.xp = c.model.xpNeed;
   });
   await expect.poll(async () => (await state()).phase).toBe("upgrade");

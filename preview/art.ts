@@ -1,6 +1,12 @@
 import { DECOR } from "../assets/scripts/world.js";
 import { Game, Fighter } from "../assets/scripts/core.js";
-import { TILE, actorArt, ArtMotion, atlasRect } from "../assets/scripts/art.js";
+import {
+  TILE,
+  actorArt,
+  ArtMotion,
+  atlasRect,
+  terrainTiles,
+} from "../assets/scripts/art.js";
 const atlas = new Image(),
   terrain = new Image();
 atlas.src = "/assets/resources/art/actors-run-v2.png";
@@ -29,25 +35,16 @@ export function paintTerrain(c: CanvasRenderingContext2D, g: Game) {
   motion.update(g);
   if (loaded(terrain)) {
     const camera = g.camera;
-    for (
-      let y = Math.floor((camera.y + 83) / TILE) * TILE;
-      y < camera.y + 723;
-      y += TILE
-    )
-      for (
-        let x = Math.floor(camera.x / TILE) * TILE;
-        x < camera.x + 420;
-        x += TILE
-      ) {
-        c.save();
-        c.translate(x + TILE / 2, y + TILE / 2);
-        c.scale(
-          Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
-          Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
-        );
-        c.drawImage(terrain, -TILE / 2, -TILE / 2, TILE + 0.5, TILE + 0.5);
-        c.restore();
-      }
+    for (const { x, y } of terrainTiles(camera)) {
+      c.save();
+      c.translate(x + TILE / 2, y + TILE / 2);
+      c.scale(
+        Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
+        Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
+      );
+      c.drawImage(terrain, -TILE / 2, -TILE / 2, TILE + 2, TILE + 2);
+      c.restore();
+    }
   }
   if (loaded(atlas))
     for (const d of DECOR)

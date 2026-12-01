@@ -6,7 +6,7 @@ export const RULES = {
   viewHeight: 760,
   topHUD: 83,
   bottomHUD: 723,
-  bossAt: 150,
+  bossAt: 60,
   maxBlades: 40,
   bladeRadius: 61,
   bladeHitRadius: 12,
@@ -126,7 +126,7 @@ export class Game {
   capacity = 8;
   toughness = 2;
   xp = 0;
-  xpNeed = 7;
+  xpNeed = 24;
   level = 1;
   shards = 0;
   kills = 0;
@@ -147,7 +147,8 @@ export class Game {
   equipment = false;
   input = { x: 0, y: 0 };
   spawnClock = 0;
-  eliteClock = 35;
+  eliteClock = 14;
+  nextUpgradeAt = 18;
   private sequence = 0;
   private seed: number;
   private pairs = new Map<string, number>();
@@ -498,9 +499,14 @@ export class Game {
     } else if (this.phase === "paused") this.phase = "playing";
   }
   private levelUp() {
-    if (this.xp < this.xpNeed || this.phase !== "playing") return;
+    if (
+      this.xp < this.xpNeed ||
+      this.phase !== "playing" ||
+      this.time < this.nextUpgradeAt
+    )
+      return;
     this.xp -= this.xpNeed;
-    this.xpNeed = Math.round(this.xpNeed * 1.3 + 2);
+    this.xpNeed = Math.round(this.xpNeed * 1.22 + 6);
     this.level++;
     this.capacity = Math.min(RULES.maxBlades, this.capacity + 2);
     this.offer();
@@ -566,6 +572,7 @@ export class Game {
     this.upgradesChosen++;
     this.pendingEquipment = false;
     this.choices = [];
+    this.nextUpgradeAt = this.time + 20;
     this.phase = "playing";
     this.effect(p.x, p.y - 40, "强化完成");
     return true;
@@ -692,9 +699,7 @@ export class Game {
       if (far) this.enemies = this.enemies.filter((e) => e !== far);
     }
     if (this.spawnClock <= 0 && this.enemies.length < 20) {
-      this.spawnClock = this.bossSpawned
-        ? 4
-        : Math.max(0.9, 2.6 - this.time / 90);
+      this.spawnClock = Math.max(0.7, 1.8 - this.time / 120);
       const roll = this.random();
       this.spawn(
         roll < 0.35
@@ -706,9 +711,18 @@ export class Game {
               : "grunt",
       );
     }
-    if (!this.bossSpawned && this.time >= this.eliteClock) {
-      if (this.enemies.length < 20) this.spawn("elite");
-      this.eliteClock += 45;
+    if (this.time >= this.eliteClock) {
+      if (this.enemies.filter((e) => e.kind === "elite").length < 3) {
+        if (this.enemies.length >= 20) {
+          const ordinary = this.enemies.find(
+            (e) => e.kind !== "elite" && e.kind !== "boss",
+          );
+          if (ordinary)
+            this.enemies = this.enemies.filter((e) => e !== ordinary);
+        }
+        this.spawn("elite");
+      }
+      this.eliteClock = this.time + Math.max(12, 22 - this.time / 60);
     }
     if (!this.bossSpawned && this.time >= this.nextBossAt) {
       this.spawn("boss");

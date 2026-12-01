@@ -32,3 +32,23 @@ test("run cycles follow actual displacement, stop idle, and freeze in upgrades",
     );
   }
 });
+
+test("terrain covers viewport edges across tile boundaries and map corners", async () => {
+  const { terrainTiles, TILE } = await import("../dist/assets/scripts/art.js");
+  for (const x of [0, 383, 384, 385, 840])
+    for (const y of [0, 300, 383, 384, 768, 1040]) {
+      const tiles = terrainTiles({ x, y });
+      assert.ok(tiles.length <= 30);
+      for (const dx of [0, 1, 210, 419, 420])
+        for (const dy of [0, 83, 380, 722, 760])
+          assert.ok(
+            tiles.some(
+              (t) =>
+                x + dx >= t.x &&
+                x + dx <= t.x + TILE &&
+                y + dy >= t.y &&
+                y + dy <= t.y + TILE,
+            ),
+          );
+    }
+});

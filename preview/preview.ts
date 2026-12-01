@@ -40,11 +40,11 @@ function stop() {
 function drawJoystick() {
   const rect = canvas.getBoundingClientRect();
   const scale = rect.width / 420;
-  joy.style.width = joy.style.height = 48 * scale + "px";
+  joy.style.width = joy.style.height = 32 * scale + "px";
   joy.style.left = joystick.x * scale + "px";
   joy.style.top = (joystick.y * rect.height) / 760 + "px";
   stick.style.width = stick.style.height = 16 * scale + "px";
-  stick.style.left = stick.style.top = 15 * scale + "px";
+  stick.style.left = stick.style.top = 7 * scale + "px";
   stick.style.transform = `translate(${joystick.offsetX * scale}px,${joystick.offsetY * scale}px)`;
 }
 canvas.addEventListener("pointerdown", (e) => {

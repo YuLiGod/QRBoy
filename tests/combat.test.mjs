@@ -61,7 +61,7 @@ test("pause and upgrade freeze battle; legal choice resumes", () => {
 });
 test("boss defeat continues survival and schedules another boss", () => {
   const g = makeGame(5);
-  g.time = 149.99;
+  g.time = RULES.bossAt - 0.01;
   g.tick(0.02);
   assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
   g.enemies.find((e) => e.kind === "boss").hp = 0;
@@ -476,6 +476,7 @@ test("all ordinary monsters are unarmed; elites and bosses reward experience and
 test("level growth expands capacity, large formations remain bounded and evenly spaced", () => {
   const g = makeGame(902);
   assert.equal(g.capacity, 8);
+  g.nextUpgradeAt = 0;
   g.xp = g.xpNeed;
   g.tick(0.02);
   assert.equal(g.capacity, 10);
@@ -505,9 +506,47 @@ test("level growth expands capacity, large formations remain bounded and evenly 
     }
   }
   for (let i = 0; i < 60; i++) {
+    g.nextUpgradeAt = 0;
     g.xp = g.xpNeed;
     g.tick(0.02);
     if (g.phase === "upgrade") g.choose(g.choices[0].id);
   }
   assert.equal(g.capacity, 40);
+});
+
+test("upgrade pacing preserves earned XP without back-to-back pauses", () => {
+  const g = makeGame(1201);
+  g.xp = 200;
+  g.tick(0.02);
+  assert.equal(g.phase, "playing");
+  assert.equal(g.xp, 200);
+  g.time = 18;
+  g.tick(0.02);
+  assert.equal(g.phase, "upgrade");
+  const remainder = g.xp;
+  g.choose(g.choices[0].id);
+  g.tick(0.02);
+  assert.equal(g.phase, "playing");
+  assert.equal(g.xp, remainder);
+  g.time = g.nextUpgradeAt;
+  g.tick(0.02);
+  assert.equal(g.phase, "upgrade");
+});
+test("elites arrive early and continue spawning with a live boss and full mob pool", () => {
+  const g = makeGame(1202);
+  g.time = 14;
+  g.tick(0.02);
+  assert.equal(g.enemies.filter((e) => e.kind === "elite").length, 1);
+  g.time = 60;
+  g.tick(0.02);
+  assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
+  while (g.enemies.length < 20) g.spawn("grunt");
+  g.time = g.eliteClock;
+  g.tick(0.02);
+  assert.equal(g.enemies.filter((e) => e.kind === "elite").length, 3);
+  assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
+  g.spawnClock = 0;
+  g.enemies = g.enemies.filter((e) => e.kind !== "grunt");
+  g.tick(0.02);
+  assert.ok(g.spawnClock < 2);
 });

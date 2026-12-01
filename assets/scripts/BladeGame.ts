@@ -107,7 +107,7 @@ export class BladeGame extends Component {
     if (this.model.phase === "upgrade") {
       if (Date.now() < this.unfreezeAt) return;
       for (let i = 0; i < 3; i++)
-        if (y > 270 + i * 95 && y < 350 + i * 95)
+        if (x > 18 + i * 130 && x < 142 + i * 130 && y > 270 && y < 566)
           this.model.choose(this.model.choices[i]?.id);
       return;
     }
@@ -463,14 +463,25 @@ export class BladeGame extends Component {
             15,
           );
         g.choices.forEach((c, i) => {
-          const label = this.label(
-            this.overlay,
-            `${c.name}\n${c.desc}`,
-            0,
-            70 - i * 95,
-            19,
-          );
-          label.color = new Color("#30463c");
+          const x = -130 + i * 130;
+          const text = (
+            value: string,
+            y: number,
+            size: number,
+            tint: string,
+            height = 60,
+          ) => {
+            const l = this.label(this.overlay, value, x, y, size);
+            l.node.getComponent(UITransform)!.setContentSize(104, height);
+            l.overflow = Label.Overflow.SHRINK;
+            l.color = new Color(tint);
+            return l;
+          };
+          text("修 习", 84, 11, "#a9bcb7");
+          text(c.icon, 22, 32, "#ffe3a2");
+          text(c.name.replace("装备 · ", ""), -44, 18, "#ffe3a2");
+          text(c.desc, -98, 14, "#e4e6d9", 70);
+          text("点击修习", -163, 12, "#cfb778");
         });
       }
       if (g.phase === "paused")
@@ -509,13 +520,50 @@ export class BladeGame extends Component {
       k.fill();
       if (g.phase === "upgrade")
         for (let i = 0; i < 3; i++) {
-          k.fillColor = color("#ead9af");
-          k.roundRect(-185, 30 - i * 95, 370, 80, 8);
+          const x = -192 + i * 130,
+            center = x + 62;
+          k.fillColor = color("#081b22");
+          k.roundRect(x, -186, 124, 296, 10);
           k.fill();
-          k.strokeColor = color("#b99450");
+          k.fillColor = color(i === 1 ? "#253047" : "#193b3c");
+          k.roundRect(x + 5, -181, 114, 286, 7);
+          k.fill();
+          k.strokeColor = color("#cba86c");
           k.lineWidth = 2;
-          k.roundRect(-181, 34 - i * 95, 362, 72, 6);
+          k.roundRect(x, -186, 124, 296, 10);
           k.stroke();
+          k.strokeColor = color("#67877b");
+          k.lineWidth = 1;
+          k.roundRect(x + 5, -181, 114, 286, 7);
+          k.stroke();
+          // Faceted medallion and fine ornamental separators.
+          k.fillColor = color("#10242e");
+          k.strokeColor = color("#e9c57e");
+          k.lineWidth = 2;
+          for (let n = 0; n < 6; n++) {
+            const angle = (Math.PI / 3) * n + Math.PI / 6;
+            const px = center + 37 * Math.cos(angle),
+              py = 22 + 37 * Math.sin(angle);
+            if (n === 0) k.moveTo(px, py);
+            else k.lineTo(px, py);
+          }
+          k.close();
+          k.fill();
+          k.stroke();
+          k.lineWidth = 1;
+          k.strokeColor = color("#8d805b");
+          for (const y of [-12, -143]) {
+            k.moveTo(x + 18, y);
+            k.lineTo(x + 106, y);
+            k.stroke();
+          }
+          k.fillColor = color("#e9c57e");
+          k.moveTo(center, 114);
+          k.lineTo(center + 7, 107);
+          k.lineTo(center, 100);
+          k.lineTo(center - 7, 107);
+          k.close();
+          k.fill();
         }
     }
   }

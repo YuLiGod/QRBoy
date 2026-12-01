@@ -1,8 +1,8 @@
-// A small floating thumbstick. Its base trails the finger by at most 24 units,
+// A small floating thumbstick. Its base trails the finger by at most 16 units,
 // so reversing never requires dragging back across a distant touch-down point.
 export class FloatingJoystick {
-  readonly radius = 24;
-  readonly deadZone = 4;
+  readonly radius = 16;
+  readonly deadZone = 3;
   active = false;
   x = 0;
   y = 0;

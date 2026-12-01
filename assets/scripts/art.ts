@@ -72,3 +72,20 @@ export class ArtMotion {
     return this.poses.get(f.id) ?? { face: 1, frame: 0 };
   }
 }
+
+// Cover the full viewport plus a tile of overscan; shared by both renderers.
+export function terrainTiles(camera: { x: number; y: number }) {
+  const tiles: { x: number; y: number }[] = [];
+  for (
+    let y = Math.floor(camera.y / TILE) * TILE - TILE;
+    y < camera.y + 760 + TILE;
+    y += TILE
+  )
+    for (
+      let x = Math.floor(camera.x / TILE) * TILE - TILE;
+      x < camera.x + 420 + TILE;
+      x += TILE
+    )
+      tiles.push({ x, y });
+  return tiles;
+}

@@ -39,6 +39,7 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
   await page.getByRole("button", { name: "继续战斗" }).click();
   await page.evaluate(async () => {
     const { game } = await import("/dist/preview/preview.js");
+    game.nextUpgradeAt = 0;
     game.xp = game.xpNeed;
   });
   await expect(page.locator(".card")).toHaveCount(3);
@@ -48,6 +49,7 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
   await expect(page.locator("#overlay")).toBeHidden();
   await page.evaluate(async () => {
     const { game } = await import("/dist/preview/preview.js");
+    game.nextUpgradeAt = 0;
     game.xp = game.xpNeed;
   });
   await expect(page.locator(".card")).toHaveCount(3);
