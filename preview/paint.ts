@@ -1,5 +1,6 @@
 import { Game, Fighter, TIERS, RULES } from "../assets/scripts/core.js";
 import { LANDMARKS, MINIMAP } from "../assets/scripts/world.js";
+import { CRESCENT } from "../assets/scripts/blade-shape.js";
 export function paint(c: CanvasRenderingContext2D, g: Game) {
   const p = g.player;
   c.clearRect(0, 0, 420, 760);
@@ -158,18 +159,26 @@ export function paint(c: CanvasRenderingContext2D, g: Game) {
       const { b, x, y } = blades[i];
       c.save();
       c.translate(x, y);
-      c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length + Math.PI / 2);
+      c.rotate(f.angle + (i * Math.PI * 2) / f.blades.length);
       c.globalAlpha = b.stun > 0 ? 0.3 : 1;
-      c.shadowBlur = f.tier > 0 ? 12 : 3;
+      c.shadowBlur = f.tier > 0 ? 8 : 3;
       c.shadowColor = TIERS[f.tier];
       c.fillStyle = TIERS[f.tier];
-      c.strokeStyle = hero ? "#ffedbc" : "#ff9b97";
-      c.lineWidth = hero ? 1 : 2;
+      c.strokeStyle = "#24353c";
+      c.lineWidth = 1.4;
       c.beginPath();
-      c.moveTo(-5, 15);
-      c.quadraticCurveTo(20, -1, 1, -22);
-      c.quadraticCurveTo(8, -2, -5, 15);
+      c.moveTo(...CRESCENT.tip);
+      c.bezierCurveTo(...CRESCENT.outer);
+      c.bezierCurveTo(...CRESCENT.inner);
+      c.closePath();
       c.fill();
+      c.stroke();
+      c.shadowBlur = 0;
+      c.strokeStyle = "#fff4cd";
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(...CRESCENT.gleamStart);
+      c.bezierCurveTo(...CRESCENT.gleam);
       c.stroke();
       if (b.hp < b.maxHp) {
         c.shadowBlur = 0;

@@ -13,7 +13,7 @@ export const RULES = {
   clashCooldown: 0.28,
   lastBladeStun: 0.65,
   playerInvincible: 0.65,
-  playerBaseSpeed: 132,
+  playerBaseSpeed: 147.84,
 };
 export const TIERS = ["#dce6ed", "#7bdf9c", "#69bdff", "#c797ff", "#ffd36c"];
 export type Phase = "playing" | "upgrade" | "paused" | "won" | "lost";

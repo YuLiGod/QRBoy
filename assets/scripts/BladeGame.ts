@@ -21,6 +21,7 @@ import {
 import { Game, TIERS, Fighter, RULES } from "./core";
 import { FloatingJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
+import { CRESCENT } from "./blade-shape";
 const { ccclass } = _decorator;
 @ccclass("BladeGame")
 export class BladeGame extends Component {
@@ -226,16 +227,36 @@ export class BladeGame extends Component {
       for (const v of g.positions(f)) {
         const a =
           f.angle + (f.blades.indexOf(v.b) * Math.PI * 2) / f.blades.length;
-        const dx = Math.cos(a),
-          dy = -Math.sin(a),
-          x = v.x - 210,
+        const x = v.x - 210,
           y = 380 - v.y;
-        k.fillColor =
-          v.b.stun > 0 ? new Color(130, 160, 150, 90) : color(TIERS[f.tier]);
-        k.moveTo(x - dy * 15, y + dx * 15);
-        k.quadraticCurveTo(x + dx * 19, y + dy * 19, x + dy * 20, y - dx * 20);
-        k.quadraticCurveTo(x + dx * 4, y + dy * 4, x - dy * 15, y + dx * 15);
+        // Simulation uses screen coordinates (+Y down); Cocos uses +Y up.
+        const point = (u: number, w: number): [number, number] => [
+          x + Math.cos(a) * u - Math.sin(a) * w,
+          y - Math.sin(a) * u - Math.cos(a) * w,
+        ];
+        const curve = (q: readonly number[]) =>
+          k.bezierCurveTo(
+            ...point(q[0], q[1]),
+            ...point(q[2], q[3]),
+            ...point(q[4], q[5]),
+          );
+        const alpha = v.b.stun > 0 ? 75 : 255;
+        const tint = color(TIERS[f.tier]);
+        tint.a = alpha;
+        k.fillColor = tint;
+        k.strokeColor = new Color(36, 53, 60, alpha);
+        k.lineWidth = 1.4;
+        k.moveTo(...point(...CRESCENT.tip));
+        curve(CRESCENT.outer);
+        curve(CRESCENT.inner);
+        k.close();
         k.fill();
+        k.stroke();
+        k.strokeColor = new Color(255, 244, 205, alpha);
+        k.lineWidth = 1.3;
+        k.moveTo(...point(...CRESCENT.gleamStart));
+        curve(CRESCENT.gleam);
+        k.stroke();
         if (v.b.hp < v.b.maxHp) {
           k.strokeColor = color("#27464a");
           k.moveTo(x - 3, y - 4);

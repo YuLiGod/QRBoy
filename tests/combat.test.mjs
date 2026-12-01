@@ -110,12 +110,12 @@ test("relative drag stops without drift, reverses immediately, and respects boun
   g.spawnClock = 100;
   const x = g.player.x;
   g.drag(40, 0);
-  assert.ok(Math.abs(g.player.x - x - 35.2) < 0.001);
+  assert.ok(Math.abs(g.player.x - x - 39.424) < 0.001);
   const stopped = g.player.x;
   for (let i = 0; i < 30; i++) g.tick(0.02);
   assert.equal(g.player.x, stopped);
   g.drag(-10, 0);
-  assert.ok(Math.abs(g.player.x - stopped + 8.8) < 0.001);
+  assert.ok(Math.abs(g.player.x - stopped + 9.856) < 0.001);
   g.drag(5000, 5000);
   assert.ok(Math.abs(g.player.x - (RULES.width - 23)) < 0.002);
   assert.ok(Math.abs(g.player.y - (RULES.height - 30)) < 0.002);
@@ -268,4 +268,20 @@ test("distant idle enemies do not exhaust the nearby spawn slots", () => {
   assert.ok(
     g.enemies.some((e) => Math.hypot(e.x - g.player.x, e.y - g.player.y) < 471),
   );
+});
+
+test("map movement is 12% faster and blades orbit clockwise in screen coordinates", () => {
+  const g = makeGame(50);
+  g.enemies = [];
+  g.player.angle = 0;
+  const x = g.player.x;
+  g.input = { x: 1, y: 0 };
+  for (let i = 0; i < 50; i++) g.tick(0.02);
+  assert.ok(Math.abs(g.player.x - x - 147.84) < 0.001);
+  g.player.angle = 0;
+  g.input = { x: 0, y: 0 };
+  const first = g.positions(g.player)[0];
+  g.tick(0.02);
+  const next = g.positions(g.player)[0];
+  assert.ok(next.y > first.y && next.x < first.x);
 });
