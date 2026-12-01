@@ -536,16 +536,16 @@ test("upgrade pacing preserves earned XP without back-to-back pauses", () => {
 });
 test("elites arrive early and continue spawning with a live boss and full mob pool", () => {
   const g = makeGame(1202);
-  g.time = 14;
+  g.time = 20;
   g.tick(0.02);
   assert.equal(g.enemies.filter((e) => e.kind === "elite").length, 1);
-  g.time = 60;
+  g.time = RULES.bossAt;
   g.tick(0.02);
   assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
   while (g.enemies.length < 20) g.spawn("grunt");
   g.time = g.eliteClock;
   g.tick(0.02);
-  assert.equal(g.enemies.filter((e) => e.kind === "elite").length, 3);
+  assert.equal(g.enemies.filter((e) => e.kind === "elite").length, 2);
   assert.equal(g.enemies.filter((e) => e.kind === "boss").length, 1);
   g.spawnClock = 0;
   g.enemies = g.enemies.filter((e) => e.kind !== "grunt");

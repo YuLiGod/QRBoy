@@ -6,7 +6,7 @@ export const RULES = {
   viewHeight: 760,
   topHUD: 83,
   bottomHUD: 723,
-  bossAt: 60,
+  bossAt: 75,
   maxBlades: 40,
   bladeRadius: 71,
   bladeHitRadius: 12,
@@ -198,7 +198,7 @@ export class Game {
   equipment = false;
   input = { x: 0, y: 0 };
   spawnClock = 0;
-  eliteClock = 14;
+  eliteClock = 20;
   nextUpgradeAt = 18;
   private sequence = 0;
   private seed: number;
@@ -216,7 +216,7 @@ export class Game {
     for (let i = 0; i < 3; i++)
       this.player.blades.push(this.blade(this.toughness));
     this.spawn("brawler", this.player.x + 120, this.player.y);
-    for (let i = 0; i < 6; i++) this.spawn(i % 3 === 0 ? "guard" : "grunt");
+    for (let i = 0; i < 4; i++) this.spawn(i % 3 === 0 ? "guard" : "grunt");
     this.spawnClock = 1.8;
   }
   random() {
@@ -280,9 +280,9 @@ export class Game {
     const scale = 1 + Math.floor(this.time / 45) * 0.15;
     const baseHp =
       kind === "boss"
-        ? 600
+        ? 540
         : kind === "elite"
-          ? 120
+          ? 100
           : kind === "guard"
             ? 65
             : kind === "runner"
@@ -298,7 +298,7 @@ export class Game {
           : kind === "guard"
             ? 25
             : 40;
-    e.damage = kind === "boss" ? 18 : kind === "elite" ? 13 : 9;
+    e.damage = kind === "boss" ? 15 : kind === "elite" ? 10 : 7;
     e.damage *= 1 + Math.floor(this.time / 60) * 0.08;
     const count = kind === "boss" ? 8 : kind === "elite" ? 5 : 0;
     e.tier =
@@ -316,6 +316,7 @@ export class Game {
       e.eliteStyle = (["blade", "dash", "ranged"] as const)[
         Math.floor(this.random() * 3)
       ];
+      if (this.time < 90) e.eliteStyle = "blade";
       if (e.eliteStyle !== "blade") e.blades = e.blades.slice(0, 3);
       if (e.eliteStyle === "blade") e.hp = e.maxHp *= 0.85;
       e.attack = 2;
@@ -887,7 +888,7 @@ export class Game {
       if (far) this.enemies = this.enemies.filter((e) => e !== far);
     }
     if (this.spawnClock <= 0 && this.enemies.length < 20) {
-      this.spawnClock = Math.max(0.7, 1.8 - this.time / 120);
+      this.spawnClock = Math.max(0.9, 2.2 - this.time / 180);
       const roll = this.random();
       this.spawn(
         roll < 0.35
@@ -900,7 +901,10 @@ export class Game {
       );
     }
     if (this.time >= this.eliteClock) {
-      if (this.enemies.filter((e) => e.kind === "elite").length < 3) {
+      if (
+        this.enemies.filter((e) => e.kind === "elite").length <
+        (this.time < 180 ? 2 : 3)
+      ) {
         if (this.enemies.length >= 20) {
           const ordinary = this.enemies.find(
             (e) => e.kind !== "elite" && e.kind !== "boss",
@@ -910,7 +914,7 @@ export class Game {
         }
         this.spawn("elite");
       }
-      this.eliteClock = this.time + Math.max(12, 22 - this.time / 60);
+      this.eliteClock = this.time + Math.max(18, 28 - this.time / 90);
     }
     if (!this.bossSpawned && this.time >= this.nextBossAt) {
       this.spawn("boss");
@@ -948,8 +952,8 @@ export class Game {
               this.projectiles.push({
                 x: e.x,
                 y: e.y,
-                vx: (e.aimX || 0) * 130,
-                vy: (e.aimY || 0) * 130,
+                vx: (e.aimX || 0) * 110,
+                vy: (e.aimY || 0) * 110,
                 damage: e.damage,
                 life: 4,
               });
@@ -957,8 +961,8 @@ export class Game {
             }
           }
         } else if (e.attack <= 0 && d < 500) {
-          e.warn = e.eliteStyle === "dash" ? 0.8 : 0.6;
-          e.attack = e.eliteStyle === "dash" ? 5 : 3.5;
+          e.warn = e.eliteStyle === "dash" ? 1 : 0.85;
+          e.attack = e.eliteStyle === "dash" ? 6 : 4.5;
           e.aimX = dx / d;
           e.aimY = dy / d;
         }
@@ -984,7 +988,7 @@ export class Game {
           e.attack = 6;
         } else if (e.warn > 0) {
           e.warn -= dt;
-          if (e.warn <= 0 && d < 145) this.damage(p, 25);
+          if (e.warn <= 0 && d < 145) this.damage(p, 20);
         }
       }
       if (Math.hypot(p.x - e.x, p.y - e.y) <= e.radius + p.radius + 0.1)

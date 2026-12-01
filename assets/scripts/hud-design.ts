@@ -148,6 +148,36 @@ export class HudDesign {
       diamond(x - 2, y + h / 2, 3);
       diamond(x + w + 2, y + h / 2, 3);
     };
+    const fieldBar = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      ratio: number,
+      fill: string,
+      trail = ratio,
+    ) => {
+      box(x - 1, y - 1, w + 2, h + 2, "#091b19", "#ecdfba", 3);
+      box(x + 1, y + 1, w - 2, h - 2, "#152421", undefined, 2);
+      box(
+        x + 1,
+        y + 1,
+        (w - 2) * Math.max(0, Math.min(1, trail)),
+        h - 2,
+        "#bc9156",
+        undefined,
+        2,
+      );
+      box(
+        x + 1,
+        y + 1,
+        (w - 2) * Math.max(0, Math.min(1, ratio)),
+        h - 2,
+        fill,
+        undefined,
+        2,
+      );
+    };
     const trail = (id: number, ratio: number) => {
       const old = this.trails.get(id) ?? ratio,
         value = ratio > old ? ratio : Math.max(ratio, old - dt * 0.45);
@@ -267,7 +297,7 @@ export class HudDesign {
       if (e.kind === "elite") {
         const bx = Math.max(7, Math.min(323, x - 45)),
           by = Math.max(124, Math.min(647, y + 49));
-        panel(bx, by, 90, 31, "#342b29");
+        box(bx, by, 90, 35, "#251c18", "#b59a6a", 4);
         text(
           e.eliteStyle === "dash"
             ? "精英 · 疾袭"
@@ -280,17 +310,17 @@ export class HudDesign {
           84,
           "#eac48b",
         );
-        bar(bx + 5, by + 15, 80, 13, ratio, "#bb4b45", t);
+        fieldBar(bx + 5, by + 16, 80, 16, ratio, "#ba4641", t);
         text(
           `${Math.ceil(e.hp)} / ${Math.ceil(e.maxHp)}`,
           bx + 45,
-          by + 21.5,
-          9,
+          by + 24,
+          10,
           75,
           "#fff4dd",
         );
       } else if (e.kind !== "boss" && e.hp < e.maxHp)
-        bar(x - 22, y + 35, 44, 7, ratio, "#c66d54", t);
+        fieldBar(x - 22, y + 35, 44, 7, ratio, "#d16a51", t);
     }
     if (g.phase === "playing") {
       for (const shot of g.projectiles)
@@ -342,8 +372,20 @@ export class HudDesign {
         200,
       );
     }
-    if (g.phase === "playing")
-      bar(p.x - camera.x - 22, p.y - camera.y + 42, 44, 8, hp, "#6fba8a");
+    if (g.phase === "playing") {
+      const x = p.x - camera.x,
+        y = p.y - camera.y + 43;
+      fieldBar(
+        x - 32,
+        y,
+        64,
+        14,
+        hp,
+        hp < 0.3 ? "#d34545" : "#36a998",
+        this.trails.get(p.id),
+      );
+      text(`${Math.ceil(p.hp)} / ${p.maxHp}`, x, y + 7, 10, 60, "#ffffff");
+    }
     return { shapes, texts };
   }
 }

@@ -150,7 +150,7 @@ test("ranged and charging elites telegraph, then attack; projectiles stop during
     g.tick(0.02);
     assert.ok(e.warn > 0);
     const x = e.x;
-    for (let i = 0; i < 50; i++) g.tick(0.02);
+    for (let i = 0; i < 65; i++) g.tick(0.02);
     if (style === "ranged") assert.ok(g.projectiles.length > 0);
     else assert.ok(e.x < x);
     g.offer();
@@ -178,4 +178,32 @@ test("pierce breaks enemy blades, breaker buff expires, and guard caps without r
   assert.equal(g.bladeDamage(blade), 15);
   g.time = 3.01;
   assert.equal(g.bladeDamage(blade), 12);
+});
+
+test("opening pressure is reduced and advanced elites are delayed", () => {
+  const g = new Game(1701);
+  assert.equal(g.enemies.length, 5);
+  assert.equal(g.eliteClock, 20);
+  assert.equal(g.nextBossAt, 75);
+  const ordinary = g.spawn("grunt");
+  assert.equal(ordinary.damage, 7);
+  for (let i = 0; i < 20; i++) {
+    const e = g.spawn("elite");
+    assert.equal(e.eliteStyle, "blade");
+    assert.equal(e.damage, 10);
+    assert.ok(e.maxHp <= 100);
+  }
+  assert.equal(g.spawn("boss").maxHp, 540);
+});
+test("foot health bars have thick fill and an exact readable player HP label", () => {
+  const g = game();
+  g.player.hp = 50;
+  const hud = new HudDesign().draw(g, 0.02);
+  assert.ok(hud.texts.some((t) => t.text === "50 / 100" && t.size >= 10));
+  assert.ok(
+    hud.shapes.some(
+      (s) =>
+        s.kind === "box" && s.fill === "#36a998" && s.h === 12 && s.w === 31,
+    ),
+  );
 });
