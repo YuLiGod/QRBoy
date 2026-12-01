@@ -64,11 +64,11 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const client = await page.context().newCDPSession(page);
   await client.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: [{ x: 210, y: 744 }],
+    touchPoints: [{ x: 210, y: 632 }],
   });
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 212, y: 744 }],
+    touchPoints: [{ x: 212, y: 632 }],
   });
   await expect.poll(async () => (await state()).x).toBeGreaterThan(before.x);
   await expect.poll(async () => (await state()).frame).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   const turning = (await state()).x;
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: 208, y: 744 }],
+    touchPoints: [{ x: 208, y: 632 }],
   });
   await expect.poll(async () => (await state()).x).toBeLessThan(turning);
   await client.send("Input.dispatchTouchEvent", {

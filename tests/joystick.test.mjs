@@ -1,53 +1,51 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FloatingJoystick } from "../dist/assets/scripts/joystick.js";
+import { FixedJoystick } from "../dist/assets/scripts/joystick.js";
 import { Game } from "../dist/assets/scripts/core.js";
-test("tap and subpixel jitter stay still; a 1.5px deflection walks at full speed", () => {
-  const j = new FloatingJoystick();
-  j.begin(100, 300);
-  assert.deepEqual(j.move(100.5, 300.5), { x: 0, y: 0 });
-  assert.deepEqual(j.move(101.5, 300), { x: 1, y: 0 });
+test("fixed joystick rejects touches outside its bottom-center activation area", () => {
+  const j = new FixedJoystick();
+  assert.equal(j.begin(100, 300), false);
+  assert.equal(j.active, false);
+  assert.equal(j.begin(210, 632), true);
+  assert.deepEqual(j.move(210.5, 632.5), { x: 0, y: 0 });
+  assert.deepEqual(j.move(212, 632), { x: 1, y: 0 });
 });
-test("touch-down center never drifts, even when the finger leaves the visible knob", () => {
-  const j = new FloatingJoystick();
-  j.begin(100, 300);
-  assert.equal(j.move(400, 300).x, 1);
-  assert.equal(j.x, 100);
-  assert.equal(j.y, 300);
-  assert.equal(j.offsetX, 16);
-  assert.equal(j.move(102, 300).x, 1);
-  assert.equal(j.move(98, 300).x, -1);
-  assert.deepEqual(j.move(100, 300), { x: 0, y: 0 });
+test("center never changes between gestures or when dragging outside the ring", () => {
+  const j = new FixedJoystick();
+  j.begin(210, 632);
+  j.move(400, 632);
+  assert.equal(j.x, 210);
+  assert.equal(j.y, 632);
+  assert.equal(j.offsetX, 28);
+  assert.equal(j.move(208, 632).x, -1);
+  assert.deepEqual(j.move(210, 632), { x: 0, y: 0 });
+  j.end();
+  j.begin(235, 632);
+  assert.equal(j.x, 210);
+  assert.equal(j.move(235, 632).x, 1);
 });
-test("direction follows the position around the center, not the tangent of a stroke", () => {
-  const j = new FloatingJoystick();
-  j.begin(200, 400);
-  assert.deepEqual(j.move(202, 400), { x: 1, y: 0 });
-  const diagonal = j.move(202, 402);
-  assert.ok(diagonal.x > 0 && diagonal.y > 0);
-  assert.deepEqual(j.move(200, 402), { x: 0, y: 1 });
-  assert.deepEqual(j.move(198, 400), { x: -1, y: 0 });
+test("position around the fixed circle determines direction and cancellation stops", () => {
+  const j = new FixedJoystick();
+  j.begin(210, 632);
+  const d = j.move(212, 634);
+  assert.ok(d.x > 0 && d.y > 0);
+  assert.deepEqual(j.move(210, 634), { x: 0, y: 1 });
+  j.end();
+  assert.deepEqual(j.move(210, 634), { x: 0, y: 0 });
 });
-test("one tiny push and no more touch events walks over one screen; release stops", () => {
-  const j = new FloatingJoystick();
-  j.begin(400, 744);
-  const g = new Game(1501);
+test("one tiny push with no further events walks over one screen; release stops", () => {
+  const j = new FixedJoystick(),
+    g = new Game(1801);
+  j.begin(210, 632);
   g.enemies = [];
-  g.spawnClock = 100;
-  g.eliteClock = 100;
-  g.bladeDropClock = 100;
+  g.spawnClock = g.eliteClock = g.bladeDropClock = 100;
   const start = g.player.x;
-  g.input = j.move(402, 744);
+  g.input = j.move(212, 632);
   for (let i = 0; i < 180; i++) g.tick(1 / 60);
   assert.ok(g.player.x - start > 420);
-  assert.equal(j.x, 400);
   j.end();
   g.input = { x: 0, y: 0 };
   const stopped = g.player.x;
   for (let i = 0; i < 60; i++) g.tick(1 / 60);
   assert.equal(g.player.x, stopped);
-  assert.deepEqual(j.move(410, 744), { x: 0, y: 0 });
-  j.begin(250, 400);
-  assert.equal(j.offsetX, 0);
-  assert.equal(j.offsetY, 0);
 });

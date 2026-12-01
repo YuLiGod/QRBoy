@@ -1,18 +1,19 @@
-// A conventional virtual stick. The touch-down center stays fixed until release;
-// holding a deflection keeps walking indefinitely without further move events.
-export class FloatingJoystick {
-  readonly radius = 16;
+// Fixed bottom-center stick. Only touches in its activation area start movement.
+export class FixedJoystick {
+  readonly radius = 28;
+  readonly activationRadius = 64;
   readonly deadZone = 1;
   active = false;
-  x = 0;
-  y = 0;
+  readonly x = 210;
+  readonly y = 632;
   offsetX = 0;
   offsetY = 0;
   begin(x: number, y: number) {
+    if (Math.hypot(x - this.x, y - this.y) > this.activationRadius)
+      return false;
     this.active = true;
-    this.x = x;
-    this.y = y;
     this.offsetX = this.offsetY = 0;
+    return true;
   }
   move(x: number, y: number) {
     if (!this.active) return { x: 0, y: 0 };

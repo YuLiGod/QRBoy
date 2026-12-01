@@ -10,6 +10,7 @@ export const RULES = {
   maxBlades: 40,
   bladeRadius: 71,
   bladeHitRadius: 12,
+  bladePickupRadius: 120,
   clashCooldown: 0.28,
   lastBladeStun: 0.65,
   playerInvincible: 0.65,
@@ -874,6 +875,22 @@ export class Game {
     this.absorbingBlades = this.absorbingBlades.filter((d) => d.life > 0);
     for (const drop of this.bladeDrops) {
       drop.life -= dt;
+      if (drop.life <= 0) continue;
+      const dx = p.x - drop.x,
+        dy = p.y - drop.y,
+        distance = Math.hypot(dx, dy);
+      if (
+        !drop.absorb &&
+        distance <= Math.max(RULES.bladePickupRadius, p.orbit + 28)
+      ) {
+        drop.absorb = true;
+        drop.life = Math.max(drop.life, 3);
+      }
+      if (drop.absorb && distance > 0) {
+        const step = Math.min(distance, dt * (360 + distance * 3));
+        drop.x += (dx / distance) * step;
+        drop.y += (dy / distance) * step;
+      }
       if (Math.hypot(drop.x - p.x, drop.y - p.y) < 27 && p.hp > 0) {
         this.collectBlade(drop);
         drop.life = 0;

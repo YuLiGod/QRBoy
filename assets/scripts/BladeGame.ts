@@ -22,7 +22,7 @@ import {
   Game as EngineGame,
 } from "cc";
 import { Game, TIERS, Fighter, RULES, OPTIONS } from "./core";
-import { FloatingJoystick } from "./joystick";
+import { FixedJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
 import { bladeVisual, impactPieces } from "./feedback";
@@ -43,7 +43,7 @@ export class BladeGame extends Component {
   private overlay!: Node;
   private landmarkLabels: Label[] = [];
   private lastPhase = "";
-  private joystick = new FloatingJoystick();
+  private joystick = new FixedJoystick();
   private touchId: number | null = null;
   private unfreezeAt = 0;
   onLoad() {
@@ -130,10 +130,9 @@ export class BladeGame extends Component {
       this.model.pause();
       return;
     }
-    if (this.touchId !== null || y < 90 || (x > 318 && y < 224)) return;
+    if (this.touchId !== null || !this.joystick.begin(x, y)) return;
     this.touchId = e.getID();
-    this.joystick.begin(x, y);
-    this.model.input = { x: 0, y: 0 };
+    this.model.input = this.joystick.move(x, y);
   }
   private move(e: EventTouch) {
     if (!this.joystick.active || e.getID() !== this.touchId) return;
@@ -490,13 +489,13 @@ export class BladeGame extends Component {
           24,
         );
     }
-    if (g.phase === "playing" && this.joystick.active) {
+    if (g.phase === "playing") {
       const j = this.joystick;
       const x = j.x - 210,
         y = 380 - j.y;
       k.lineWidth = 1;
-      k.fillColor = new Color(180, 218, 204, 18);
-      k.strokeColor = new Color(206, 232, 216, 95);
+      k.fillColor = new Color(18, 44, 37, 110);
+      k.strokeColor = new Color(226, 205, 157, 170);
       k.circle(x, y, j.radius + 1);
       k.fill();
       k.circle(x, y, j.radius + 1);

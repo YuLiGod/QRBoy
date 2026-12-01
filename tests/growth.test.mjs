@@ -207,3 +207,34 @@ test("foot health bars have thick fill and an exact readable player HP label", (
     ),
   );
 });
+
+test("road blades home in from pickup radius and keep chasing after player moves away", () => {
+  const g = game();
+  const d = { id: 999, x: g.player.x + 110, y: g.player.y, tier: 3, life: 90 };
+  g.bladeDrops = [d];
+  const before = g.player.blades.length;
+  g.tick(0.02);
+  assert.equal(d.absorb, true);
+  assert.ok(d.x < g.player.x + 110);
+  g.player.x -= 160;
+  g.phase = "paused";
+  const x = d.x;
+  g.tick(0.1);
+  assert.equal(d.x, x);
+  g.phase = "playing";
+  for (let i = 0; i < 60; i++) g.tick(0.02);
+  assert.equal(g.bladeDrops.length, 0);
+  assert.equal(g.player.blades.length, before + 1);
+  assert.equal(g.player.blades.at(-1).tier, 3);
+  const far = {
+    id: 1000,
+    x: g.player.x + 250,
+    y: g.player.y,
+    tier: 4,
+    life: 90,
+  };
+  g.bladeDrops = [far];
+  g.tick(0.02);
+  assert.equal(far.absorb, undefined);
+  assert.equal(far.x, g.player.x + 250);
+});
