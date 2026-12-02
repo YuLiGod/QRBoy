@@ -18,7 +18,8 @@ npm run preview
 - 刀片独立品质与坚韧；最后一刀保留，但破损时短暂失效。
 - 等级增加刀阵容量，普通上限 40，万刃流上限 48；顺时针单双圈排布。
 - 十种三层强化：输出、破阵、护刃、暴击、吸血、根骨、身法与气运等。
-- 三种互斥绝技：万刃归宗、摧锋、血战；两次免费刷新。
+- 银卡用于普通升级；每五级紫卡、每十级金卡，突破奖励替代该次普通强化。
+- 三种互斥绝技：万刃归宗、摧锋、血战，在金卡等级按流派条件提供；银卡每局两次免费刷新。
 - 吸血按实际伤害与共享每秒上限结算，不通过碰刀或溢出伤害回血。
 - 刀卫、疾袭、飞镖三种精英与有范围预警的 Boss。
 - 玉牌气血/修为槽、精英数值血量、流派状态与十个强化印章。
@@ -31,7 +32,7 @@ npm run preview
 - assets/scripts/core.ts：无引擎依赖的战斗模型。
 - assets/scripts/BladeGame.ts：Cocos 场景组件。
 - preview/paint.ts、preview.ts：浏览器原型画面与操作。
-- assets/scripts/joystick.ts、world.ts：浮动轮盘与地图显示配置。
+- assets/scripts/joystick.ts、world.ts：固定轮盘与地图显示配置。
 - tests：碰刀、保底刀、补刀、升级、Boss 与长局稳定性测试。
 
 Cocos 编辑器固定 3.8.8，已安装至 /Applications/CocosCreator-3.8.8。已构建 Web Mobile 与微信小游戏，微信包约 2.8MB。微信构建与真机步骤见 docs/WECHAT.md。

@@ -268,6 +268,34 @@
         left: 7px;
         top: 7px;
       }
+      .card,
+      .card:nth-child(2) {
+        background: #081b20;
+        border-color: var(--rarity);
+        box-shadow:
+          inset 0 0 0 4px #10242e,
+          inset 0 0 0 5px var(--rarity);
+      }
+      .card .sigil {
+        color: var(--rarity);
+        border-color: var(--rarity);
+      }
+      .card.purple,
+      .card.gold {
+        border-width: 3px;
+        box-shadow:
+          0 0 13px var(--rarity),
+          inset 0 0 0 4px #10242e;
+      }
+      .card.silver::before {
+        content: "银阶 · 基础强化";
+      }
+      .card.purple::before {
+        content: "紫霄 · 强化秘法";
+      }
+      .card.gold::before {
+        content: "金曜 · 强化机缘";
+      }
     </style>
   </head>
   <body>

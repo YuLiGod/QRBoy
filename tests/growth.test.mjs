@@ -238,3 +238,75 @@ test("road blades home in from pickup radius and keep chasing after player moves
   assert.equal(far.absorb, undefined);
   assert.equal(far.x, g.player.x + 250);
 });
+
+test("milestone levels use silver, purple and gold offers without spending a second choice", () => {
+  const g = game();
+  for (const [level, tier] of [
+    [2, "silver"],
+    [4, "silver"],
+    [5, "purple"],
+    [10, "gold"],
+    [15, "purple"],
+    [20, "gold"],
+  ]) {
+    g.level = level;
+    g.offer();
+    assert.equal(g.cardTier, tier);
+    assert.equal(g.choices.length, 3);
+    assert.equal(
+      g.choices.some((c) => c.id.startsWith("great-")),
+      tier !== "silver",
+    );
+    const before = g.upgradesChosen;
+    assert.equal(g.choose(g.choices[0].id), true);
+    assert.equal(g.upgradesChosen, before + 1);
+    assert.equal(g.phase, "playing");
+    assert.equal(g.choices.length, 0);
+  }
+});
+test("gold damage is stronger than purple; bonuses affect combat and remain capped", () => {
+  const purple = game(),
+    gold = game();
+  purple.level = 5;
+  gold.level = 10;
+  for (const g of [purple, gold]) {
+    g.offer();
+    g.choose("great-damage");
+  }
+  assert.ok(
+    gold.bladeDamage(gold.player.blades[0]) >
+      purple.bladeDamage(purple.player.blades[0]),
+  );
+  assert.ok(purple.bladeDamage(purple.player.blades[0]) > 12);
+  for (let i = 0; i < 20; i++) {
+    gold.offer();
+    gold.choose("great-damage");
+  }
+  assert.equal(gold.milestonePower, 0.9);
+  for (let i = 0; i < 20; i++) {
+    gold.offer();
+    gold.choose("great-crit");
+  }
+  assert.equal(gold.milestoneCrit, 0.2);
+  for (let i = 0; i < 20; i++) {
+    gold.offer();
+    gold.choose("great-health");
+  }
+  assert.equal(gold.player.maxHp, 240);
+});
+test("ordinary offers exclude ultimates; fixed milestone choices do not waste rerolls", () => {
+  const g = game();
+  g.ranks = { damage: 3, spin: 3 };
+  g.upgradesChosen = 8;
+  g.level = 9;
+  for (let i = 0; i < 20; i++) {
+    g.offer();
+    assert.ok(g.choices.every((c) => !ULTIMATES.some((u) => u.id === c.id)));
+  }
+  g.level = 10;
+  g.offer();
+  assert.ok(g.choices.some((c) => ULTIMATES.some((u) => u.id === c.id)));
+  const count = g.rerolls;
+  assert.equal(g.reroll(), false);
+  assert.equal(g.rerolls, count);
+});

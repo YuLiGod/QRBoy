@@ -437,16 +437,24 @@ export class BladeGame extends Component {
       g.input = { x: 0, y: 0 };
       this.unfreezeAt = Date.now() + 300;
       if (g.phase === "upgrade") {
-        this.label(this.overlay, "境界提升 · 择一修习", 0, 190, 24);
+        this.label(this.overlay, g.cardTitle, 0, 190, 22);
         if (g.showUpgradeHelp)
           this.label(
             this.overlay,
-            "战斗已暂停，点选一张立即变强\n强化角色或刀片，本局持续生效",
+            "战斗已暂停，点选一张立即变强\n平时银卡，每五级紫卡，每十级金卡",
             0,
             145,
             13,
           );
-        this.label(this.overlay, `重择机缘 · 余 ${g.rerolls} 次`, 0, -228, 14);
+        this.label(
+          this.overlay,
+          g.cardTier === "silver"
+            ? `重择机缘 · 余 ${g.rerolls} 次`
+            : "突破机缘 · 三选其一",
+          0,
+          -228,
+          14,
+        );
         g.choices.forEach((c, i) => {
           const x = -130 + i * 130;
           const text = (
@@ -463,16 +471,16 @@ export class BladeGame extends Component {
             return l;
           };
           text(
-            OPTIONS.some((o) => o.id === c.id)
-              ? `修习 ${g.rank(c.id) + 1} / 3`
-              : c.id.startsWith("supply-")
-                ? "补 给"
-                : "绝 技 · 限 一",
+            g.cardTier === "silver"
+              ? "银阶 · 基础强化"
+              : g.cardTier === "purple"
+                ? "紫霄 · 强化秘法"
+                : "金曜 · 强化机缘",
             84,
             11,
-            "#a9bcb7",
+            g.cardColor,
           );
-          text(c.icon, 22, 32, "#ffe3a2");
+          text(c.icon, 22, 32, g.cardColor);
           text(c.name.replace("装备 · ", ""), -44, 18, "#ffe3a2");
           text(c.desc, -98, 13, "#e4e6d9", 78);
           text("点击修习", -163, 12, "#cfb778");
@@ -524,24 +532,34 @@ export class BladeGame extends Component {
         for (let i = 0; i < 3; i++) {
           const x = -192 + i * 130,
             center = x + 62;
+          if (g.cardTier !== "silver") {
+            for (const width of [12, 8]) {
+              const glow = color(g.cardColor);
+              glow.a = 35;
+              k.strokeColor = glow;
+              k.lineWidth = width;
+              k.roundRect(x, -186, 124, 296, 10);
+              k.stroke();
+            }
+          }
           k.fillColor = color("#081b22");
           k.roundRect(x, -186, 124, 296, 10);
           k.fill();
-          k.fillColor = color(i === 1 ? "#253047" : "#193b3c");
+          k.fillColor = color("#081b20");
           k.roundRect(x + 5, -181, 114, 286, 7);
           k.fill();
-          k.strokeColor = color("#cba86c");
-          k.lineWidth = 2;
+          k.strokeColor = color(g.cardColor);
+          k.lineWidth = g.cardTier === "silver" ? 2 : 4;
           k.roundRect(x, -186, 124, 296, 10);
           k.stroke();
-          k.strokeColor = color("#67877b");
+          k.strokeColor = color(g.cardColor);
           k.lineWidth = 1;
           k.roundRect(x + 5, -181, 114, 286, 7);
           k.stroke();
           // Faceted medallion and fine ornamental separators.
           k.fillColor = color("#10242e");
-          k.strokeColor = color("#e9c57e");
-          k.lineWidth = 2;
+          k.strokeColor = color(g.cardColor);
+          k.lineWidth = g.cardTier === "silver" ? 2 : 4;
           for (let n = 0; n < 6; n++) {
             const angle = (Math.PI / 3) * n + Math.PI / 6;
             const px = center + 37 * Math.cos(angle),
@@ -559,7 +577,7 @@ export class BladeGame extends Component {
             k.lineTo(x + 106, y);
             k.stroke();
           }
-          k.fillColor = color("#e9c57e");
+          k.fillColor = color(g.cardColor);
           k.moveTo(center, 114);
           k.lineTo(center + 7, 107);
           k.lineTo(center, 100);

@@ -125,13 +125,14 @@ function overlay() {
   if (phase === "upgrade") {
     releaseAt = performance.now() + 280;
     el("eyebrow").textContent = "修习 · 悟道";
-    el("title").textContent = "境界提升";
+    el("title").textContent = game.cardTitle;
     el("subtitle").textContent = game.showUpgradeHelp
-      ? "战斗已暂停，点选一张立即变强。强化角色或刀片，本局持续生效。"
+      ? "战斗已暂停，点选一张立即变强。平时银卡，每五级紫卡，每十级金卡。"
       : `第 ${game.level} 境 · 择一修习，即刻再战`;
     for (const c of game.choices) {
       const b = document.createElement("button");
-      b.className = "card";
+      b.className = `card ${game.cardTier}`;
+      b.style.setProperty("--rarity", game.cardColor);
       b.innerHTML = `<span class="sigil">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small><small>${game.rank(c.id) ? `已修 ${game.rank(c.id)} / 3` : ""}</small></span>`;
       b.onclick = () => {
         if (performance.now() < releaseAt) return;
@@ -142,8 +143,11 @@ function overlay() {
     const reroll = document.createElement("button");
     reroll.id = "reroll";
     reroll.className = "primary";
-    reroll.textContent = `重择机缘 · 余 ${game.rerolls} 次`;
-    reroll.disabled = game.rerolls === 0;
+    reroll.textContent =
+      game.cardTier === "silver"
+        ? `重择机缘 · 余 ${game.rerolls} 次`
+        : "突破机缘 · 三选其一";
+    reroll.disabled = game.rerolls === 0 || game.cardTier !== "silver";
     reroll.onclick = () => {
       if (performance.now() < releaseAt) return;
       if (game.reroll()) {

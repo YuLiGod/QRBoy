@@ -52,7 +52,7 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
     game.xp = game.xpNeed;
   });
   await expect(page.locator(".card")).toHaveCount(3);
-  await expect(page.locator("#subtitle")).toContainText("本局持续生效");
+  await expect(page.locator("#subtitle")).toContainText("每十级金卡");
   await page.waitForTimeout(350);
   await page.locator("#reroll").click();
   await page.waitForTimeout(350);
@@ -64,7 +64,7 @@ test("mobile drag, pointer cancellation, upgrade selection and restart", async (
     game.xp = game.xpNeed;
   });
   await expect(page.locator(".card")).toHaveCount(3);
-  await expect(page.locator("#subtitle")).not.toContainText("本局持续生效");
+  await expect(page.locator("#subtitle")).not.toContainText("每十级金卡");
   await page.waitForTimeout(350);
   await page.locator(".card").first().click();
   await expect(page.locator("#overlay")).toBeHidden();

@@ -121,3 +121,50 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
   await expect.poll(async () => (await state()).phase).toBe("playing");
   expect(errors).toEqual([]);
 });
+
+test("silver, purple and gold cards render and apply at milestone levels", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:4173/build/web-mobile/");
+  await page.waitForFunction(
+    () =>
+      window.cc?.director
+        ?.getScene()
+        ?.getChildByName("Canvas")
+        ?.getComponent("BladeGame")?.art?.groundReady,
+    { timeout: 60000 },
+  );
+  for (const [level, tier] of [
+    [2, "silver"],
+    [5, "purple"],
+    [10, "gold"],
+  ]) {
+    await page.evaluate(
+      ({ level }) => {
+        window.cc.profiler.hideStats();
+        const c = window.cc.director
+          .getScene()
+          .getChildByName("Canvas")
+          .getComponent("BladeGame");
+        c.model.level = level;
+        c.model.enemies = [];
+        c.model.spawnClock = c.model.eliteClock = c.model.nextBossAt = 9999;
+        c.model.offer();
+      },
+      { level },
+    );
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `docs/screenshots/cards-${tier}-v19.png` });
+    await page.touchscreen.tap(210, 420);
+    await page.waitForTimeout(200);
+    expect(
+      await page.evaluate(
+        () =>
+          window.cc.director
+            .getScene()
+            .getChildByName("Canvas")
+            .getComponent("BladeGame").model.phase,
+      ),
+    ).toBe("playing");
+  }
+});

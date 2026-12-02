@@ -158,7 +158,7 @@ export class Game {
     return this.ranks[id] || 0;
   }
   get critChance() {
-    return 0.05 + this.rank("crit") * 0.08;
+    return 0.05 + this.rank("crit") * 0.08 + this.milestoneCrit;
   }
   get leechRate() {
     return this.rank("leech") * 0.02;
@@ -583,7 +583,7 @@ export class Game {
     const blood =
       this.ultimate === "blood" && this.player.hp < this.player.maxHp / 2;
     return (
-      this.player.damage *
+      (this.player.damage + 12 * this.milestonePower) *
       BLADE_DAMAGE[b.tier] *
       (this.ultimate === "myriad" ? 0.85 : 1) *
       (blood || this.furyUntil > this.time ? 1.25 : 1)
@@ -642,7 +642,61 @@ export class Game {
           : this.rank("leech") > 0 && score(["leech", "health", "damage"]) >= 4,
     );
   }
+  milestonePower = 0;
+  milestoneHealth = 0;
+  milestoneCrit = 0;
+  get cardTier() {
+    return this.level % 10 === 0
+      ? "gold"
+      : this.level % 5 === 0
+        ? "purple"
+        : "silver";
+  }
+  get cardColor() {
+    return this.cardTier === "gold"
+      ? "#f2cf79"
+      : this.cardTier === "purple"
+        ? "#d2afff"
+        : "#d0dce2";
+  }
+  get cardTitle() {
+    return this.cardTier === "gold"
+      ? "金曜机缘 · 十境突破"
+      : this.cardTier === "purple"
+        ? "紫霄秘法 · 五境突破"
+        : "银阶修习 · 境界提升";
+  }
   offer() {
+    if (this.cardTier !== "silver") {
+      const gold = this.cardTier === "gold";
+      this.choices = [
+        {
+          id: "great-damage",
+          name: gold ? "天罡刀意" : "凝锋诀",
+          desc: `伤害加成 +${Math.round(Math.min(0.9 - this.milestonePower, gold ? 0.3 : 0.18) * 100)}%\n另获 ${gold ? 5 : 3} 把飞刀\n机缘增伤上限 90%`,
+          icon: "锋",
+        },
+        {
+          id: "great-health",
+          name: gold ? "金身养元" : "归元诀",
+          desc: `生命上限 +${Math.min(140 - this.milestoneHealth, gold ? 60 : 35)}\n恢复 ${gold ? 60 : 35} 生命\n机缘加血上限 140`,
+          icon: "元",
+        },
+        {
+          id: "great-crit",
+          name: gold ? "洞玄杀意" : "破妄诀",
+          desc: `暴击率 +${Math.round(Math.min(0.2 - this.milestoneCrit, gold ? 0.12 : 0.08) * 100)}%\n另获 ${gold ? 5 : 3} 把飞刀\n机缘暴击上限 20%`,
+          icon: "决",
+        },
+      ];
+      const ultimates =
+        this.cardTier === "gold" ? this.eligibleUltimates() : [];
+      if (ultimates.length)
+        this.choices[0] =
+          ultimates[Math.floor(this.random() * ultimates.length)];
+      this.phase = "upgrade";
+      return;
+    }
     const basic = ["blade", "damage", "health", "speed", "spin"];
     const pool = OPTIONS.filter(
       (c) =>
@@ -661,9 +715,7 @@ export class Game {
         index++;
       picked.push(pool.splice(index, 1)[0]);
     }
-    const ultimates = this.eligibleUltimates();
-    if (ultimates.length)
-      picked[0] = ultimates[Math.floor(this.random() * ultimates.length)];
+
     const supplies: Choice[] = [
       {
         id: "supply-heal",
@@ -689,7 +741,12 @@ export class Game {
     this.phase = "upgrade";
   }
   reroll() {
-    if (this.phase !== "upgrade" || this.rerolls <= 0) return false;
+    if (
+      this.phase !== "upgrade" ||
+      this.rerolls <= 0 ||
+      this.cardTier !== "silver"
+    )
+      return false;
     this.rerolls--;
     this.offer();
     return true;
@@ -697,6 +754,40 @@ export class Game {
   choose(id: string) {
     if (this.phase !== "upgrade" || !this.choices.some((c) => c.id === id))
       return false;
+    if (id.startsWith("great-") && this.cardTier !== "silver") {
+      const gold = this.cardTier === "gold",
+        p = this.player;
+      if (id === "great-damage")
+        this.milestonePower = Math.min(
+          0.9,
+          this.milestonePower + (gold ? 0.3 : 0.18),
+        );
+      if (id === "great-crit")
+        this.milestoneCrit = Math.min(
+          0.2,
+          this.milestoneCrit + (gold ? 0.12 : 0.08),
+        );
+      if (id === "great-health") {
+        const add = Math.min(140 - this.milestoneHealth, gold ? 60 : 35);
+        this.milestoneHealth += add;
+        p.maxHp += add;
+        p.hp = Math.min(p.maxHp, p.hp + (gold ? 60 : 35));
+      }
+      if (id !== "great-health")
+        for (let i = 0; i < (gold ? 5 : 3); i++)
+          this.collectBlade({
+            id: ++this.sequence,
+            x: p.x,
+            y: p.y,
+            tier: this.rollDropTier(),
+            life: 0,
+          });
+      this.upgradesChosen++;
+      this.choices = [];
+      this.phase = "playing";
+      this.nextUpgradeAt = this.time + 20;
+      return true;
+    }
     const p = this.player,
       ordinary = OPTIONS.some((c) => c.id === id),
       ultimate = ULTIMATES.some((c) => c.id === id);
