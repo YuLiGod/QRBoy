@@ -22,7 +22,7 @@ import {
   Game as EngineGame,
 } from "cc";
 import { Game, TIERS, Fighter, RULES, OPTIONS } from "./core";
-import { FixedJoystick } from "./joystick";
+import { BoundedJoystick } from "./joystick";
 import { LANDMARKS, MINIMAP } from "./world";
 import { CRESCENT } from "./blade-shape";
 import { bladeVisual, impactPieces } from "./feedback";
@@ -43,7 +43,7 @@ export class BladeGame extends Component {
   private overlay!: Node;
   private landmarkLabels: Label[] = [];
   private lastPhase = "";
-  private joystick = new FixedJoystick();
+  private joystick = new BoundedJoystick();
   private touchId: number | null = null;
   private unfreezeAt = 0;
   onLoad() {
@@ -513,7 +513,7 @@ export class BladeGame extends Component {
       k.lineTo(x + j.offsetX, y - j.offsetY);
       k.stroke();
       k.fillColor = new Color(210, 235, 219, 125);
-      k.circle(x + j.offsetX, y - j.offsetY, 8);
+      k.circle(x + j.offsetX, y - j.offsetY, j.knobRadius);
       k.fill();
     }
     if (g.phase !== "playing") {

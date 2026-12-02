@@ -1,5 +1,5 @@
 import { Game } from "../assets/scripts/core.js";
-import { FixedJoystick } from "../assets/scripts/joystick.js";
+import { BoundedJoystick } from "../assets/scripts/joystick.js";
 import { paint } from "./paint.js";
 const sounds = Object.fromEntries(
   ["clash", "break"].map((name) => [
@@ -25,7 +25,7 @@ let last = performance.now(),
   shown = "",
   pointer: number | null = null,
   releaseAt = 0;
-const joystick = new FixedJoystick();
+const joystick = new BoundedJoystick();
 const keys = new Set<string>();
 const el = (id: string) => document.getElementById(id)!;
 const joy = el("joy"),
@@ -44,8 +44,10 @@ function drawJoystick() {
   joy.style.width = joy.style.height = joystick.radius * 2 * scale + "px";
   joy.style.left = joystick.x * scale + "px";
   joy.style.top = (joystick.y * rect.height) / 760 + "px";
-  stick.style.width = stick.style.height = 16 * scale + "px";
-  stick.style.left = stick.style.top = (joystick.radius - 9) * scale + "px";
+  stick.style.width = stick.style.height =
+    joystick.knobRadius * 2 * scale + "px";
+  stick.style.left = stick.style.top =
+    (joystick.radius - joystick.knobRadius) * scale + "px";
   stick.style.transform = `translate(${joystick.offsetX * scale}px,${joystick.offsetY * scale}px)`;
 }
 canvas.addEventListener("pointerdown", (e) => {

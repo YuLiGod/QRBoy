@@ -168,3 +168,62 @@ test("silver, purple and gold cards render and apply at milestone levels", async
     ).toBe("playing");
   }
 });
+
+test("large joystick follows the thumb within its safe area and resets on cancellation", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:4173/build/web-mobile/");
+  await page.waitForFunction(
+    () =>
+      window.cc?.director
+        ?.getScene()
+        ?.getChildByName("Canvas")
+        ?.getComponent("BladeGame")?.art?.groundReady,
+  );
+  await page.evaluate(() => {
+    window.cc.profiler.hideStats();
+    const g = window.cc.director
+      .getScene()
+      .getChildByName("Canvas")
+      .getComponent("BladeGame").model;
+    g.enemies = [];
+    g.spawnClock = g.eliteClock = g.nextBossAt = 9999;
+  });
+  const client = await page.context().newCDPSession(page);
+  const stick = () =>
+    page.evaluate(() => {
+      const c = window.cc.director
+        .getScene()
+        .getChildByName("Canvas")
+        .getComponent("BladeGame");
+      return {
+        x: c.joystick.x,
+        y: c.joystick.y,
+        active: c.joystick.active,
+        input: c.model.input.x,
+      };
+    });
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 150, y: 590 }],
+  });
+  await expect.poll(async () => (await stick()).x).toBe(150);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 300, y: 590 }],
+  });
+  await expect.poll(async () => (await stick()).x).toBe(268);
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 410, y: 680 }],
+  });
+  await expect.poll(async () => (await stick()).x).toBe(330);
+  expect((await stick()).y).toBeLessThanOrEqual(634);
+  await page.screenshot({ path: "docs/screenshots/bounded-stick-v20.png" });
+  await client.send("Input.dispatchTouchEvent", {
+    type: "touchCancel",
+    touchPoints: [],
+  });
+  await expect.poll(async () => (await stick()).active).toBe(false);
+  expect(await stick()).toEqual({ x: 210, y: 632, active: false, input: 0 });
+});

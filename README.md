@@ -10,7 +10,7 @@ npm run build:preview
 npm run preview
 ```
 
-打开 http://localhost:4173 。摇杆常驻底部正中，从摇杆附近起手，轻推并保持即可持续移动，回中或松手停止；电脑可使用 WASD / 方向键。普通怪给经验，精英与 Boss 同时给经验和飞刀，靠近路边飞刀会自动吸附。首个 Boss 在 75 秒出现。
+打开 http://localhost:4173 。大轮盘闲置时位于底部正中，可在底部限定区域起手并随手指拖动，轻推并保持即可持续移动，回中或松手停止；电脑可使用 WASD / 方向键。普通怪给经验，精英与 Boss 同时给经验和飞刀，靠近路边飞刀会自动吸附。首个 Boss 在 75 秒出现。
 
 ## 当前实现
 
@@ -23,7 +23,7 @@ npm run preview
 - 吸血按实际伤害与共享每秒上限结算，不通过碰刀或溢出伤害回血。
 - 刀卫、疾袭、飞镖三种精英与有范围预警的 Boss。
 - 玉牌气血/修为槽、精英数值血量、流派状态与十个强化印章。
-- 实体碰撞、固定圆心摇杆、低帧率分步推进、暂停与重开。
+- 实体碰撞、限定区域跟随摇杆、低帧率分步推进、暂停与重开。
 
 已接入第一版古风 Q 版角色、竹石装饰和地面纹理；角色现采用待机与 6 帧跑步循环，按实际位移播放，支持左右转向。素材位于 assets/resources/art，头像位于 assets/branding。
 
@@ -32,7 +32,7 @@ npm run preview
 - assets/scripts/core.ts：无引擎依赖的战斗模型。
 - assets/scripts/BladeGame.ts：Cocos 场景组件。
 - preview/paint.ts、preview.ts：浏览器原型画面与操作。
-- assets/scripts/joystick.ts、world.ts：固定轮盘与地图显示配置。
+- assets/scripts/joystick.ts、world.ts：限定区域跟随轮盘与地图显示配置。
 - tests：碰刀、保底刀、补刀、升级、Boss 与长局稳定性测试。
 
 Cocos 编辑器固定 3.8.8，已安装至 /Applications/CocosCreator-3.8.8。已构建 Web Mobile 与微信小游戏，微信包约 2.8MB。微信构建与真机步骤见 docs/WECHAT.md。
