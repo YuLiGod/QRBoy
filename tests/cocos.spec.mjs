@@ -214,7 +214,7 @@ test("large joystick follows the thumb within its safe area and resets on cancel
     type: "touchMove",
     touchPoints: [{ x: 300, y: 590 }],
   });
-  await expect.poll(async () => (await stick()).x).toBe(268);
+  await expect.poll(async () => (await stick()).x).toBe(266);
   await client.send("Input.dispatchTouchEvent", {
     type: "touchMove",
     touchPoints: [{ x: 410, y: 680 }],
@@ -252,9 +252,9 @@ test("stone courtyard renders and stone blocks movement in the built scene", asy
     g.player.x = 680;
     g.player.y = 800;
     g.obstacles = [
-      { x: 780, y: 800, radius: 34 },
-      { x: 590, y: 680, radius: 28 },
-      { x: 800, y: 1020, radius: 37 },
+      { x: 780, y: 800, radius: 23 },
+      { x: 590, y: 680, radius: 19 },
+      { x: 800, y: 1020, radius: 25 },
     ];
     g.input = { x: 1, y: 0 };
   });
@@ -266,7 +266,7 @@ test("stone courtyard renders and stone blocks movement in the built scene", asy
         .getChildByName("Canvas")
         .getComponent("BladeGame").model.player.x,
   );
-  expect(x).toBeLessThan(740);
+  expect(x).toBeLessThan(750);
   expect(x).toBeGreaterThan(700);
   await page.evaluate(() => {
     window.cc.director
@@ -274,5 +274,5 @@ test("stone courtyard renders and stone blocks movement in the built scene", asy
       .getChildByName("Canvas")
       .getComponent("BladeGame").model.input = { x: 0, y: 0 };
   });
-  await page.screenshot({ path: "docs/screenshots/stone-courtyard-v21.png" });
+  await page.screenshot({ path: "docs/screenshots/stone-courtyard-v22.png" });
 });

@@ -14,7 +14,7 @@ test("center follows long drags but stays within the bottom region", () => {
   const j = new BoundedJoystick();
   j.begin(210, 632);
   j.move(300, 632);
-  assert.equal(j.x, 268);
+  assert.equal(j.x, 266);
   assert.equal(j.offsetX, j.travel);
   j.move(500, 800);
   assert.equal(j.x, j.bounds.right);
@@ -31,7 +31,7 @@ test("center follows long drags but stays within the bottom region", () => {
 });
 test("large stick stays above the status bar and rejects combat and HUD touches", () => {
   const j = new BoundedJoystick();
-  assert.equal(j.radius, 48);
+  assert.equal(j.radius, 52);
   assert.ok(j.bounds.bottom + j.radius < 688);
   for (const [x, y] of [
     [210, 700],

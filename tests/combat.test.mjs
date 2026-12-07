@@ -482,7 +482,7 @@ test("level growth expands capacity, large formations remain bounded and evenly 
   g.xp = g.xpNeed;
   g.tick(0.02);
   assert.equal(g.capacity, 10);
-  g.choose(g.choices[0].id);
+  g.choose(g.choices.find((c) => c.id !== "myriad").id);
   g.capacity = 40;
   g.player.blades = [];
   g.fill();
@@ -511,7 +511,8 @@ test("level growth expands capacity, large formations remain bounded and evenly 
     g.nextUpgradeAt = 0;
     g.xp = g.xpNeed;
     g.tick(0.02);
-    if (g.phase === "upgrade") g.choose(g.choices[0].id);
+    if (g.phase === "upgrade")
+      g.choose(g.choices.find((c) => c.id !== "myriad").id);
   }
   assert.equal(g.capacity, 40);
 });

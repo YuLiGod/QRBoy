@@ -55,7 +55,7 @@ export function groundShapes(g: Game): GroundShape[] {
     }
   }
   // Sparse grass clumps keep greenery without covering the stone courtyard.
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 110; i++) {
     const x = 55 + hash(i, 29) * 1150,
       y = 70 + hash(i, 71) * 1650;
     if (

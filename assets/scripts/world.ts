@@ -9,10 +9,12 @@ export const LANDMARKS = [
 export const MINIMAP = { x: 326, y: 96, width: 78, height: 112 };
 
 export const DECOR = LANDMARKS.flatMap((m, i) => [
-  { x: m.x - 55, y: m.y - 28, cell: 28, height: 170 },
+  { x: m.x - 55, y: m.y - 28, cell: 28, height: 150 },
+  { x: m.x + 82, y: m.y + 110, cell: 28, height: 125 },
+  { x: m.x - 125, y: m.y + 180, cell: 28, height: 135 },
 ]);
 // Perimeter vegetation leaves the playfield clear and gives the map a boundary.
-for (let y = 110; y < 1800; y += 250) {
+for (let y = 110; y < 1800; y += 180) {
   DECOR.push(
     { x: 40, y, cell: 28, height: 185 },
     { x: 1220, y: y + 80, cell: 28, height: 185 },

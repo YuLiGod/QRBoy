@@ -9,6 +9,7 @@ test("random stones are reproducible, spaced, and keep the opening clear", () =>
   assert.notDeepEqual(g.obstacles, new Game(2102).obstacles);
   assert.ok(g.obstacles.length >= 20);
   for (const a of g.obstacles) {
+    assert.ok(a.radius >= 16 && a.radius <= 26);
     assert.ok(Math.hypot(a.x - g.player.x, a.y - g.player.y) >= 220);
     for (const b of g.obstacles)
       if (a !== b)

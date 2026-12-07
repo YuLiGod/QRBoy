@@ -1,7 +1,7 @@
 // A large bottom-area stick with a bounded, following center.
 export class BoundedJoystick {
-  readonly radius = 48;
-  readonly knobRadius = 16;
+  readonly radius = 52;
+  readonly knobRadius = 18;
   readonly travel = this.radius - this.knobRadius;
   readonly deadZone = 1;
   readonly bounds = { left: 90, right: 330, top: 548, bottom: 634 };

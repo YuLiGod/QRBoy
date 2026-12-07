@@ -233,7 +233,7 @@ export class Game {
       const r = {
         x: 100 + this.random() * (RULES.width - 200),
         y: 100 + this.random() * (RULES.height - 200),
-        radius: 24 + this.random() * 15,
+        radius: 16 + this.random() * 10,
       };
       if (Math.hypot(r.x - this.player.x, r.y - this.player.y) < 220) continue;
       if (
