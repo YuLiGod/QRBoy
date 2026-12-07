@@ -1,3 +1,4 @@
+import { groundShapes } from "./environment";
 import { DECOR } from "./world";
 import {
   Node,
@@ -19,6 +20,7 @@ export class GameArt {
   groundReady = false;
   private root: Node;
   private terrain: Node;
+  private paving: Graphics;
   private props: Node;
   private actors: Node;
   private shadows: Graphics;
@@ -32,21 +34,15 @@ export class GameArt {
     this.root = this.group(parent, "PaintedArt");
     this.root.setSiblingIndex(0);
     const base = this.group(this.root, "GrassFallback").addComponent(Graphics);
-    base.fillColor = new Color("#65983d");
+    base.fillColor = new Color("#888179");
     base.rect(-210, -380, 420, 760);
     base.fill();
     this.terrain = this.group(this.root, "Terrain");
+    this.paving = this.terrain.addComponent(Graphics);
+    this.groundReady = true;
     this.props = this.group(this.root, "BambooAndStones");
     this.shadows = this.group(this.root, "Shadows").addComponent(Graphics);
     this.actors = this.group(this.root, "Characters");
-    resources.load("art/terrain-v2/texture", Texture2D, (error, texture) => {
-      if (error || !this.root.isValid) return;
-      this.ground = new SpriteFrame();
-      this.ground.texture = texture;
-      for (let i = 0; i < 30; i++)
-        this.tiles.push(this.make(this.terrain, this.ground));
-      this.groundReady = true;
-    });
     resources.load("art/actors-run-v2/texture", Texture2D, (error, texture) => {
       if (error || !this.root.isValid) return;
       for (let i = 0; i < 35; i++) {
@@ -84,24 +80,21 @@ export class GameArt {
   }
   sync(g: Game) {
     const camera = g.camera;
-    if (this.groundReady) {
-      let i = 0;
-      for (const { x, y } of terrainTiles(camera)) {
-        const s = this.tiles[i++];
-        s.node.active = true;
-        s.node.setScale(
-          Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
-          Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
-          1,
-        );
-        this.position(
-          s,
-          x - camera.x + TILE / 2,
-          y - camera.y + TILE / 2,
-          TILE + 2,
-        );
+    this.paving.clear();
+    for (const shape of groundShapes(g)) {
+      const k = this.paving;
+      shape.points.forEach(([x, y], i) => {
+        if (i === 0) k.moveTo(x - camera.x - 210, 380 - y + camera.y);
+        else k.lineTo(x - camera.x - 210, 380 - y + camera.y);
+      });
+      k.close();
+      k.fillColor = new Color(shape.fill);
+      k.fill();
+      if (shape.stroke) {
+        k.strokeColor = new Color(shape.stroke);
+        k.lineWidth = 1;
+        k.stroke();
       }
-      for (; i < this.tiles.length; i++) this.tiles[i].node.active = false;
     }
     if (!this.ready) return;
     const ratio = this.frames[0].rect.width / this.frames[0].rect.height;

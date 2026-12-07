@@ -51,6 +51,7 @@ test("Cocos scene supports touch movement and upgrade choices", async ({
       .getChildByName("Canvas")
       .getComponent("BladeGame").model;
     g.enemies = [];
+    g.obstacles = [];
     g.spawnClock = 100;
     g.eliteClock = 100;
     g.nextBossAt = 100;
@@ -187,6 +188,7 @@ test("large joystick follows the thumb within its safe area and resets on cancel
       .getChildByName("Canvas")
       .getComponent("BladeGame").model;
     g.enemies = [];
+    g.obstacles = [];
     g.spawnClock = g.eliteClock = g.nextBossAt = 9999;
   });
   const client = await page.context().newCDPSession(page);
@@ -226,4 +228,51 @@ test("large joystick follows the thumb within its safe area and resets on cancel
   });
   await expect.poll(async () => (await stick()).active).toBe(false);
   expect(await stick()).toEqual({ x: 210, y: 632, active: false, input: 0 });
+});
+
+test("stone courtyard renders and stone blocks movement in the built scene", async ({
+  page,
+}) => {
+  await page.goto("http://localhost:4173/build/web-mobile/");
+  await page.waitForFunction(
+    () =>
+      window.cc?.director
+        ?.getScene()
+        ?.getChildByName("Canvas")
+        ?.getComponent("BladeGame")?.art?.ready,
+  );
+  await page.evaluate(() => {
+    window.cc.profiler.hideStats();
+    const g = window.cc.director
+      .getScene()
+      .getChildByName("Canvas")
+      .getComponent("BladeGame").model;
+    g.enemies = [];
+    g.spawnClock = g.eliteClock = g.nextBossAt = 9999;
+    g.player.x = 680;
+    g.player.y = 800;
+    g.obstacles = [
+      { x: 780, y: 800, radius: 34 },
+      { x: 590, y: 680, radius: 28 },
+      { x: 800, y: 1020, radius: 37 },
+    ];
+    g.input = { x: 1, y: 0 };
+  });
+  await page.waitForTimeout(1400);
+  const x = await page.evaluate(
+    () =>
+      window.cc.director
+        .getScene()
+        .getChildByName("Canvas")
+        .getComponent("BladeGame").model.player.x,
+  );
+  expect(x).toBeLessThan(740);
+  expect(x).toBeGreaterThan(700);
+  await page.evaluate(() => {
+    window.cc.director
+      .getScene()
+      .getChildByName("Canvas")
+      .getComponent("BladeGame").model.input = { x: 0, y: 0 };
+  });
+  await page.screenshot({ path: "docs/screenshots/stone-courtyard-v21.png" });
 });

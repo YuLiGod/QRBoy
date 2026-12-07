@@ -205,6 +205,19 @@ export class Game {
   private seed: number;
   private pairs = new Map<string, number>();
 
+  obstacles: { x: number; y: number; radius: number }[] = [];
+  private clearStone(f: { x: number; y: number; radius: number }) {
+    for (const r of this.obstacles) {
+      const dx = f.x - r.x,
+        dy = f.y - r.y,
+        d = Math.hypot(dx, dy),
+        limit = f.radius + r.radius + 1;
+      if (d < limit) {
+        f.x = r.x + (d ? dx / d : 1) * limit;
+        f.y = r.y + (d ? dy / d : 0) * limit;
+      }
+    }
+  }
   constructor(seed = Date.now()) {
     this.seed = seed >>> 0;
     this.player = this.fighter("player", RULES.width / 2, RULES.height / 2);
@@ -216,6 +229,20 @@ export class Game {
     this.player.blades = [];
     for (let i = 0; i < 3; i++)
       this.player.blades.push(this.blade(this.toughness));
+    for (let i = 0; i < 240 && this.obstacles.length < 30; i++) {
+      const r = {
+        x: 100 + this.random() * (RULES.width - 200),
+        y: 100 + this.random() * (RULES.height - 200),
+        radius: 24 + this.random() * 15,
+      };
+      if (Math.hypot(r.x - this.player.x, r.y - this.player.y) < 220) continue;
+      if (
+        this.obstacles.every(
+          (o) => Math.hypot(o.x - r.x, o.y - r.y) > o.radius + r.radius + 130,
+        )
+      )
+        this.obstacles.push(r);
+    }
     this.spawn("brawler", this.player.x + 120, this.player.y);
     for (let i = 0; i < 4; i++) this.spawn(i % 3 === 0 ? "guard" : "grunt");
     this.spawnClock = 1.8;
@@ -337,6 +364,7 @@ export class Game {
               (e.radius + this.player.radius + 40),
         ),
       );
+    this.clearStone(e);
     this.enemies.push(e);
     return e;
   }
@@ -879,7 +907,10 @@ export class Game {
       if (dx > 0) consider((RULES.width - 23 - p.x) / dx, -1, 0);
       if (dy < 0) consider((30 - p.y) / dy, 0, 1);
       if (dy > 0) consider((RULES.height - 30 - p.y) / dy, 0, -1);
-      for (const e of this.enemies) {
+      for (const e of [
+        ...this.enemies,
+        ...this.obstacles.map((r) => ({ ...r, hp: 1 })),
+      ]) {
         if (e.hp <= 0) continue;
         const rx = p.x - e.x,
           ry = p.y - e.y;
@@ -1047,8 +1078,23 @@ export class Game {
           : e.radius + p.radius + (e.blades.length ? 5 : 0.05);
       if (e.warn <= 0 && d < 650 && d > stopAt) {
         const step = Math.min(e.speed * dt, d - stopAt);
-        e.x += (dx / d) * step;
-        e.y += (dy / d) * step;
+        let vx = dx / d,
+          vy = dy / d;
+        // Steer around isolated stones rather than getting stuck pushing into them.
+        for (const r of this.obstacles) {
+          const rx = r.x - e.x,
+            ry = r.y - e.y,
+            near = Math.hypot(rx, ry);
+          if (near < r.radius + e.radius + 65 && rx * vx + ry * vy > 0) {
+            const sign = rx * vy - ry * vx >= 0 ? 1 : -1;
+            vx = (-ry / near) * sign;
+            vy = (rx / near) * sign;
+            break;
+          }
+        }
+        e.x += vx * step;
+        e.y += vy * step;
+        this.clearStone(e);
       }
       if (e.kind === "elite" && e.eliteStyle !== "blade") {
         e.attack -= dt;
@@ -1085,6 +1131,7 @@ export class Game {
             30,
             Math.min(RULES.height - 30, e.y + (e.aimY || 0) * step),
           );
+          this.clearStone(e);
           if (Math.hypot(p.x - e.x, p.y - e.y) < p.radius + e.radius + 5)
             this.damage(p, e.damage * 1.25);
         }

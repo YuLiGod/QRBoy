@@ -1,3 +1,4 @@
+import { groundShapes } from "../assets/scripts/environment.js";
 import { DECOR } from "../assets/scripts/world.js";
 import { Game, Fighter } from "../assets/scripts/core.js";
 import {
@@ -33,17 +34,16 @@ function sprite(
 }
 export function paintTerrain(c: CanvasRenderingContext2D, g: Game) {
   motion.update(g);
-  if (loaded(terrain)) {
-    const camera = g.camera;
-    for (const { x, y } of terrainTiles(camera)) {
-      c.save();
-      c.translate(x + TILE / 2, y + TILE / 2);
-      c.scale(
-        Math.abs(Math.floor(x / TILE)) % 2 ? -1 : 1,
-        Math.abs(Math.floor(y / TILE)) % 2 ? -1 : 1,
-      );
-      c.drawImage(terrain, -TILE / 2, -TILE / 2, TILE + 2, TILE + 2);
-      c.restore();
+  for (const shape of groundShapes(g)) {
+    c.beginPath();
+    shape.points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = shape.fill;
+    c.fill();
+    if (shape.stroke) {
+      c.strokeStyle = shape.stroke;
+      c.lineWidth = 1;
+      c.stroke();
     }
   }
   if (loaded(atlas))
