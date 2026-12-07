@@ -1,6 +1,7 @@
-import { Game } from "../assets/scripts/core.js";
-import { BoundedJoystick } from "../assets/scripts/joystick.js";
-import { paint } from "./paint.js";
+// Browser preview: a debug harness for the shared core (Cocos is the shipped renderer).
+import { Game, MAX_RANK } from "../assets/scripts/core.js";
+import { BoundedJoystick, InputSmoother } from "../assets/scripts/joystick.js";
+import { paint, fx } from "./paint.js";
 const sounds = Object.fromEntries(
   ["clash", "break"].map((name) => [
     name,
@@ -26,6 +27,7 @@ let last = performance.now(),
   pointer: number | null = null,
   releaseAt = 0;
 const joystick = new BoundedJoystick();
+const smoother = new InputSmoother();
 const keys = new Set<string>();
 const el = (id: string) => document.getElementById(id)!;
 const joy = el("joy"),
@@ -33,6 +35,7 @@ const joy = el("joy"),
 function stop() {
   pointer = null;
   joystick.end();
+  smoother.reset();
   game.input = { x: 0, y: 0 };
   keys.clear();
   drawJoystick();
@@ -58,14 +61,14 @@ canvas.addEventListener("pointerdown", (e) => {
   if (!joystick.begin(x, y)) return;
   pointer = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
-  game.input = joystick.move(x, y);
+  joystick.move(x, y);
   drawJoystick();
   joy.classList.remove("hidden");
 });
 canvas.addEventListener("pointermove", (e) => {
   if (pointer !== e.pointerId) return;
   const rect = canvas.getBoundingClientRect();
-  game.input = joystick.move(
+  joystick.move(
     ((e.clientX - rect.left) * 420) / rect.width,
     ((e.clientY - rect.top) * 760) / rect.height,
   );
@@ -104,6 +107,7 @@ el("action").onclick = () => {
   if (game.phase === "paused") game.pause();
   else {
     game = new Game();
+    fx.clear();
     shown = "";
   }
   stop();
@@ -135,7 +139,7 @@ function overlay() {
       const b = document.createElement("button");
       b.className = `card ${game.cardTier}`;
       b.style.setProperty("--rarity", game.cardColor);
-      b.innerHTML = `<span class="sigil">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small><small>${game.rank(c.id) ? `已修 ${game.rank(c.id)} / 3` : ""}</small></span>`;
+      b.innerHTML = `<span class="sigil">${c.icon}</span><span><b>${c.name}</b><small>${c.desc}</small><small>${c.rankText ?? (game.rank(c.id) ? `已修 ${game.rank(c.id)} / ${MAX_RANK}` : "")}</small></span>`;
       b.onclick = () => {
         if (performance.now() < releaseAt) return;
         game.choose(c.id);
@@ -179,6 +183,7 @@ function overlay() {
   }
 }
 function frame(now: number) {
+  const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
   if (keys.size && pointer === null)
     game.input = {
       x:
@@ -188,19 +193,22 @@ function frame(now: number) {
         Number(keys.has("s") || keys.has("arrowdown")) -
         Number(keys.has("w") || keys.has("arrowup")),
     };
-  else if (pointer === null) game.input = { x: 0, y: 0 };
-  game.tick((now - last) / 1000);
+  else if (game.phase === "playing") game.input = smoother.update(joystick.value, dt);
+  else game.input = { x: 0, y: 0 };
+  game.tick(dt);
+  const cue = fx.handle(game.events.splice(0), game, now / 1000);
   const pending = game.sounds.splice(0);
-  if (pending.length && game.phase === "playing" && now >= soundReadyAt) {
-    const name = pending.includes("break") ? "break" : "clash";
+  const name = pending.includes("break") ? "break" : pending.length ? "clash" : cue.sound;
+  if (name && game.phase === "playing" && now >= soundReadyAt) {
     const clip = sounds[name][soundIndex++ % 3];
     clip.currentTime = 0;
     clip.volume = name === "break" ? 0.65 : 0.45;
     void clip.play().catch(() => {});
     soundReadyAt = now + 85;
   }
+  if (cue.vibrate && "vibrate" in navigator) navigator.vibrate(cue.vibrate === "heavy" ? 40 : 12);
   last = now;
-  paint(ctx, game);
+  paint(ctx, game, dt);
   drawJoystick();
   overlay();
   requestAnimationFrame(frame);

@@ -1,7 +1,26 @@
 {
   "extends": "./temp/tsconfig.cocos.json",
   "compilerOptions": {
-    "strict": true
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "exclude": ["preview", "node_modules", "dist"]
+  "include": [
+    "assets/**/*.ts"
+  ],
+  "exclude": [
+    "preview",
+    "dist",
+    "node_modules",
+    "build",
+    "library",
+    "temp",
+    "tests"
+  ]
 }

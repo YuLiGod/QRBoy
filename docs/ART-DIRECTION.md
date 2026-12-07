@@ -45,7 +45,7 @@
 
 ## 第三版视觉调整
 
-角色显示尺寸增大约 20%；草地更换为饱和度更高的 assets/resources/art/terrain-v2.jpg，原图与提示词分别在 docs/art/terrain-source-v2.png、docs/art/terrain-v2-prompt.txt。保持原场景元素和位置，继续镜像平铺。大刀阵的视觉和碰撞共用角度及半径，补刀或损刀后平滑重新排布，每片月牙的一端靠内、一端朝外。
+角色显示尺寸增大约 20%；草地曾更换为 terrain-v2.jpg（原图与提示词在 docs/art/terrain-source-v2.png、docs/art/terrain-v2-prompt.txt）；v21 起地面改为程序绘制的石板庭院，该贴图已从 resources 移除以减小包体。大刀阵的视觉和碰撞共用角度及半径，补刀或损刀后平滑重新排布，每片月牙的一端靠内、一端朝外。
 
 ## 战斗信息 v16
 

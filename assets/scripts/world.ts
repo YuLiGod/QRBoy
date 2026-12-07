@@ -8,15 +8,36 @@ export const LANDMARKS = [
 ];
 export const MINIMAP = { x: 326, y: 96, width: 78, height: 112 };
 
-export const DECOR = LANDMARKS.flatMap((m, i) => [
+/** Bamboo clumps around the landmarks, inside the playfield. */
+const LANDMARK_DECOR = LANDMARKS.flatMap((m) => [
   { x: m.x - 55, y: m.y - 28, cell: 28, height: 150 },
   { x: m.x + 82, y: m.y + 110, cell: 28, height: 125 },
   { x: m.x - 125, y: m.y + 180, cell: 28, height: 135 },
 ]);
-// Perimeter vegetation leaves the playfield clear and gives the map a boundary.
+export const DECOR = [...LANDMARK_DECOR];
+// Perimeter vegetation gives the map a boundary. It sits far enough out that the rock in its
+// artwork lies beyond the walkable edge (x 23..1237), so it never forms dead-end pockets.
 for (let y = 110; y < 1800; y += 180) {
   DECOR.push(
-    { x: 40, y, cell: 28, height: 185 },
-    { x: 1220, y: y + 80, cell: 28, height: 185 },
+    { x: 0, y, cell: 28, height: 185 },
+    { x: 1250, y: y + 80, cell: 28, height: 185 },
   );
 }
+// Bamboo beyond the top and bottom edges: only tall screens see past the map.
+for (let x = 60; x < 1260; x += 165) {
+  DECOR.push(
+    { x, y: -70 - (x % 3) * 18, cell: 28, height: 170 },
+    { x: x + 70, y: 1880 + (x % 2) * 22, cell: 28, height: 170 },
+  );
+}
+
+/**
+ * The bamboo artwork has a mossy rock at its foot. Inside the map that rock is solid, so what
+ * looks like an obstacle is one. Offsets are fractions of the drawn height (sprite centred on x, y).
+ */
+export const DECOR_ROCKS = LANDMARK_DECOR.map((d) => ({
+  x: Math.round(d.x + d.height * 0.09),
+  y: Math.round(d.y + d.height * 0.34),
+  radius: Math.round(d.height * 0.1),
+  decor: true as const,
+}));

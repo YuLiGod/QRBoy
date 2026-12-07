@@ -2,10 +2,8 @@ import { Game } from "../assets/scripts/core.js";
 import { HudDesign } from "../assets/scripts/hud-design.js";
 import { paintPortrait } from "./art.js";
 const design = new HudDesign();
-let lastTime = 0;
-export function paintHud(c: CanvasRenderingContext2D, g: Game) {
-  const { shapes, texts } = design.draw(g, Math.max(0, g.time - lastTime));
-  lastTime = g.time;
+export function paintHud(c: CanvasRenderingContext2D, g: Game, dt: number) {
+  const { shapes, texts } = design.draw(g, dt);
   c.save();
   c.lineJoin = "round";
   for (const s of shapes) {
@@ -27,15 +25,16 @@ export function paintHud(c: CanvasRenderingContext2D, g: Game) {
     }
   }
   paintPortrait(c, 40, 39);
-  c.textAlign = "center";
   c.textBaseline = "middle";
   for (const t of texts) {
+    c.textAlign = t.align ?? "center";
+    const x = t.align === "left" ? t.x - t.width / 2 : t.align === "right" ? t.x + t.width / 2 : t.x;
     c.font = `${t.size}px serif`;
     c.fillStyle = t.color;
     c.strokeStyle = "#172822";
     c.lineWidth = 2;
-    c.strokeText(t.text, t.x, t.y, t.width);
-    c.fillText(t.text, t.x, t.y, t.width);
+    c.strokeText(t.text, x, t.y, t.width);
+    c.fillText(t.text, x, t.y, t.width);
   }
   c.restore();
 }

@@ -10,3 +10,22 @@ profiles/
 *.pem
 *.key
 test-results/
+
+# 测试报告
+playwright-report/
+blob-report/
+
+# 日志
+*.log
+npm-debug.log*
+
+# Cocos 只为 assets/ 下的资源生成 .meta；docs/ 里的 .meta 是误放
+docs/**/*.meta
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+
+# 多 agent 协作临时目录（截图、约定、检查脚本）
+.agent-work/

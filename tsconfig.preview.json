@@ -6,13 +6,19 @@
     "strict": true,
     "outDir": "dist",
     "rootDir": ".",
-    "lib": ["ES2022", "DOM"],
-    "skipLibCheck": true
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true
   },
   "include": [
-    "assets/scripts/core.ts",
-    "assets/scripts/joystick.ts",
-    "assets/scripts/world.ts",
+    "assets/scripts/*.ts",
     "preview/*.ts"
+  ],
+  "exclude": [
+    "assets/scripts/BladeGame.ts",
+    "assets/scripts/Game*.ts"
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "qianren-xiaoxia",
-  "version": "3.8.8",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "creator": {
@@ -8,9 +8,15 @@
   },
   "scripts": {
     "build:preview": "tsc -p tsconfig.preview.json",
+    "typecheck": "node tools/typecheck.mjs",
     "test": "npm run build:preview && node --test tests/*.test.mjs",
-    "preview": "node tools/serve.mjs",
     "test:browser": "npm run build:preview && playwright test",
+    "test:cocos": "playwright test --config=playwright.cocos.config.mjs",
+    "test:all": "npm test && npm run test:browser",
+    "sim": "npm run build:preview && node tools/simulate.mjs",
+    "preview": "node tools/serve.mjs",
+    "build:web": "node tools/cocos-build.mjs web-mobile",
+    "build:wechat": "node tools/cocos-build.mjs wechatgame && node tools/verify-wechat.mjs",
     "verify:wechat": "node tools/verify-wechat.mjs"
   },
   "devDependencies": {
@@ -18,5 +24,8 @@
     "prettier": "^3.4.2",
     "typescript": "5.7.3"
   },
-  "uuid": "726b6ec8-b2ab-4da7-a39a-524f6472ee2d"
+  "uuid": "726b6ec8-b2ab-4da7-a39a-524f6472ee2d",
+  "engines": {
+    "node": ">=20"
+  }
 }
