@@ -288,3 +288,19 @@ test("stone courtyard renders and stone blocks movement in the built scene", asy
   await touch(client, "touchEnd");
   await page.screenshot({ path: "docs/screenshots/stone-courtyard-v22.png" });
 });
+
+test("vertical stick selects back and front frames on the rendered hero", async ({ page }) => {
+  await startBattle(page);
+  const client = await page.context().newCDPSession(page);
+  await touch(client, "touchStart", 210, 600);
+  for (const [y, view] of [[552, "back"], [648, "front"]]) {
+    await touch(client, "touchMove", 210, y);
+    await expect.poll(() => read(page, (c) => {
+      const player = c.model.player;
+      const actor = c.art.actors.get(player.id);
+      const pose = c.art.motion.get(player);
+      return pose.frame && actor.sprite.spriteFrame.texture !== c.art.frames[0].texture && pose.view;
+    })).toBe(view);
+  }
+  await touch(client, "touchEnd");
+});

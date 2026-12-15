@@ -2,8 +2,10 @@
 import { groundShapes, groundChunks, DETAIL_CHUNK, type GroundChunk } from "../assets/scripts/environment.js";
 import { DECOR } from "../assets/scripts/world.js";
 import { Game, Fighter } from "../assets/scripts/core.js";
-import { actorArt, ArtMotion, atlasRect } from "../assets/scripts/art.js";
+import { actorArt, ArtMotion, atlasRect, actorFrame, EXTRA_START } from "../assets/scripts/art.js";
 const atlas = new Image();
+const extra = new Image();
+extra.src = "/assets/resources/art/actors-extra.png";
 atlas.src = "/assets/resources/art/actors-run-v2.png";
 export const motion = new ArtMotion();
 const loaded = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
@@ -13,7 +15,7 @@ function sprite(c: CanvasRenderingContext2D, cell: number, x: number, y: number,
   c.save();
   c.translate(x, y);
   c.scale(face, 1);
-  c.drawImage(atlas, r.x, r.y, r.width, r.height, -w / 2, -h / 2, w, h);
+  c.drawImage(cell >= EXTRA_START ? extra : atlas, r.x, r.y, r.width, r.height, -w / 2, -h / 2, w, h);
   c.restore();
 }
 let cached: { game: Game; chunks: GroundChunk[] } | null = null;
@@ -48,7 +50,7 @@ export function paintTerrain(c: CanvasRenderingContext2D, g: Game, view: { left:
 }
 /** Character with walk pose; new kinds are marked by a ring in their tint colour. */
 export function paintActor(c: CanvasRenderingContext2D, g: Game, f: Fighter) {
-  if (!loaded(atlas)) return false;
+  if (!hasArt()) return false;
   const art = actorArt(f),
     pose = motion.get(f);
   c.save();
@@ -68,7 +70,8 @@ export function paintActor(c: CanvasRenderingContext2D, g: Game, f: Fighter) {
   c.translate(f.x, f.y + 16 - pose.bob);
   c.rotate(pose.lean);
   c.scale(1 / pose.squash, pose.squash);
-  sprite(c, art.cell * 7 + pose.frame, 0, -25, art.height, pose.face);
+  const { index, face } = actorFrame(art, pose);
+  sprite(c, index, 0, -25, art.height, face);
   const flash = Math.min(1, (f.hitFlash ?? 0) / 0.1);
   if (flash > 0) {
     c.globalAlpha = 0.55 * flash;
@@ -81,7 +84,7 @@ export function paintActor(c: CanvasRenderingContext2D, g: Game, f: Fighter) {
   return true;
 }
 export function hasArt() {
-  return loaded(atlas);
+  return loaded(atlas) && loaded(extra);
 }
 export function paintPortrait(c: CanvasRenderingContext2D, x: number, y: number) {
   if (!loaded(atlas)) return;

@@ -21,7 +21,7 @@ import {
 } from "cc";
 import { Game, TIERS, RULES } from "./core";
 import type { Effect, Fighter } from "./types";
-import { actorArt, ArtMotion, atlasRect } from "./art";
+import { actorArt, ArtMotion, atlasRect, actorFrame, EXTRA_START, FRAME_COUNT } from "./art";
 import { DECOR, LANDMARKS } from "./world";
 import { groundShapes, groundChunks, DETAIL_CHUNK, type GroundChunk } from "./environment";
 import { bladeVisual, impactPieces } from "./feedback";
@@ -140,11 +140,11 @@ export class GameArt {
       return l;
     });
     this.setLayout(this.layout);
-    resources.load("art/actors-run-v2/texture", Texture2D, (error, texture) => {
+    resources.load(["art/actors-run-v2/texture", "art/actors-extra/texture"], Texture2D, (error, textures) => {
       if (error || !this.root.isValid) return;
-      for (let i = 0; i < 35; i++) {
+      for (let i = 0; i < FRAME_COUNT; i++) {
         const frame = new SpriteFrame();
-        frame.texture = texture;
+        frame.texture = textures[i < EXTRA_START ? 0 : 1];
         const rect = atlasRect(i);
         frame.rect = new Rect(rect.x, rect.y, rect.width, rect.height);
         frame.originalSize = new Size(rect.width, rect.height);
@@ -430,7 +430,7 @@ export class GameArt {
       if (node.active !== visible) node.active = visible;
       if (!visible) return;
       const pose = this.motion.get(f);
-      const index = art.cell * 7 + pose.frame;
+      const { index, face } = actorFrame(art, pose);
       if (v.frame !== index) {
         v.frame = index;
         const frame = this.frames[index];
@@ -442,7 +442,7 @@ export class GameArt {
       const flashT = Math.max(0, Math.min(1, (f.hitFlash ?? 0) / 0.1));
       const phase2 = f.kind === "boss" && f.bossPhase === 2;
       const big = (phase2 ? 1.07 : 1) * (1 + 0.07 * flashT);
-      v.scaleX = (pose.face / pose.squash) * big;
+      v.scaleX = (face / pose.squash) * big;
       v.scaleY = pose.squash * big;
       v.y = f.y;
       node.setPosition(f.x, -(f.y + 16) + pose.bob);
